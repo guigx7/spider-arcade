@@ -1,0 +1,74 @@
+LICENÇA PROPRIETÁRIA DO SPIDERARCADE
+Copyright (c) 2026 guigx7. Todos os direitos reservados.
+
+Este projeto NÃO é software livre nem de código aberto. O código está visível
+publicamente apenas para consulta. Estar visível não concede permissão de uso.
+
+1. O QUE ESTA LICENÇA COBRE
+
+   "Obra" é todo o conteúdo deste repositório: código-fonte, builds, textos,
+   logo, mascote, cartas, figuras, versos, ícones, temas, animações, efeitos
+   sonoros, música e documentação. Ficam de fora os recursos de terceiros
+   descritos no item 5.
+
+2. O QUE É PERMITIDO
+
+   a) Ler o código e a documentação neste repositório.
+   b) Jogar a versão publicada oficialmente pelo titular, de graça e para uso
+      pessoal.
+   c) Compartilhar o link do repositório ou da versão oficial.
+   d) Publicar capturas de tela e vídeos do jogo, com crédito ao SpiderArcade.
+
+3. O QUE É PROIBIDO SEM AUTORIZAÇÃO PRÉVIA E POR ESCRITO DO TITULAR
+
+   a) Copiar, modificar, traduzir ou criar obra derivada, no todo ou em parte.
+   b) Redistribuir, republicar, hospedar, sublicenciar, alugar ou vender a Obra
+      ou versões dela.
+   c) Usar a arte, os sons, a logo, a mascote ou o nome SpiderArcade em outro
+      produto, marca ou material.
+   d) Explorar a Obra comercialmente, inclusive com anúncios.
+   e) Usar a Obra para treinar, ajustar ou avaliar modelos de inteligência
+      artificial.
+   f) Remover ou alterar avisos de autoria e de licença.
+
+4. REGRAS DO GITHUB E DIREITOS LEGAIS
+
+   Os Termos de Serviço do GitHub permitem que usuários vejam e façam fork de
+   repositórios públicos dentro da plataforma. Esta licença não retira esse
+   direito, e um fork não concede nenhum uso além dele. Também não são
+   afetados os direitos que a lei garante e que não podem ser afastados por
+   contrato.
+
+5. RECURSOS DE TERCEIROS
+
+   Fontes e bibliotecas de terceiros continuam sob as próprias licenças,
+   listadas em THIRD_PARTY_NOTICES.md. Nada aqui restringe os direitos que
+   elas concedem.
+
+6. CONTRIBUIÇÕES
+
+   O projeto não aceita contribuições de código ou arte sem acordo prévio por
+   escrito com o titular.
+
+7. SEM GARANTIA
+
+   A Obra é fornecida no estado em que se encontra, sem garantia de qualquer
+   tipo. Na máxima extensão permitida pela lei, o titular não responde por
+   danos decorrentes do seu uso.
+
+8. ENCERRAMENTO
+
+   O descumprimento destes termos encerra automaticamente as permissões do
+   item 2.
+
+Pedidos de autorização: https://github.com/guigx7
+
+------------------------------------------------------------------------------
+ENGLISH SUMMARY (the Portuguese text above prevails)
+
+SpiderArcade is proprietary. All rights reserved. The source is visible for
+reference only: it is NOT open source. You may read it here and play the
+official release for personal use. You may not copy, modify, redistribute,
+host, sell, reuse its art, sound, name or logo, or use it to train AI models
+without prior written permission. GitHub's Terms of Service and third-party
+licenses still apply.

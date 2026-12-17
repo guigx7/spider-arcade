@@ -1,6 +1,6 @@
 # Avisos de terceiros
 
-Tudo é servido localmente, sem hotlink. Os textos completos estão em `public/licenses/` e acompanham o build.
+Tudo é servido localmente, sem hotlink. Os textos completos estão em `public/licenses/` e acompanham o build. Estas licenças valem só para os recursos listados; o restante do projeto é proprietário e segue a [LICENSE](LICENSE).
 
 | Recurso | Uso | Versão | Autor e origem | Licença | Alterações |
 | --- | --- | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Tudo é servido localmente, sem hotlink. Os textos completos estão em `public/l
 
 ## Feito para este projeto
 
-- **Cartas, figuras, versos e ícones do app:** pixel art original em `src/art/`, desenhada por código.
+- **Logo, mascote, cartas, figuras, versos e ícones:** pixel art original em `src/art/`, desenhada por código.
 - **Fonte complementar Spidercade Pixel:** numerais e B, T, C e Ç originais, gerados por `scripts/build-font.py`.
 - **Efeitos sonoros e música:** sintetizados em tempo real em `src/services/audio.ts`. Não há arquivos de áudio.
 - **Shader do fundo:** `src/components/fx/Backdrop.tsx`.

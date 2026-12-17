@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "description": "Paciência Spider retrô arcade para navegador",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "icons": "node scripts/generate-icons.ts",
+    "readme-art": "node scripts/readme-art.ts",
     "balance": "node scripts/arcade-balance.ts",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build"
   },
