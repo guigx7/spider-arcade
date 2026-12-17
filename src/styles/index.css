@@ -1,0 +1,21 @@
+@import 'tailwindcss';
+@import './base.css' layer(base);
+@import './components.css' layer(components);
+@import './game.css' layer(components);
+@import './screens.css' layer(components);
+
+/* Tokens do guia de identidade. Os valores de cor vêm do tema ativo (themes.ts). */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-table: var(--table);
+  --color-primary: var(--primary);
+  --color-selected: var(--selected);
+  --color-reward: var(--reward);
+  --color-danger: var(--danger);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --font-display: var(--display);
+  --font-sans: var(--ui);
+  --radius-md: 8px;
+}

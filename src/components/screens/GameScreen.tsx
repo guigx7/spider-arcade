@@ -1,0 +1,238 @@
+import { Layers, Lightbulb, Pause, Redo2, Settings, Undo2 } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
+import { useCallback, useEffect, useState } from 'react'
+import { useGameKeys } from '../../hooks/useGameKeys'
+import { isStuck } from '../../game/hints'
+import { canRedo, canUndo } from '../../game/history'
+import { validateDeal } from '../../game/rules'
+import { MODIFIERS, objectiveText, PERKS, POWERS, TOTAL_ROUNDS } from '../../modes/arcade/catalog'
+import { multiplier, objectiveProgress, powerSlots, undoLimit } from '../../modes/arcade/mode'
+import { started, useGame } from '../../store/gameStore'
+import { castPower, deal, hint, redoMove, undoMove } from '../../store/interactions'
+import { arcadeSnapshotOf, snapshotOf, type ArcadeSession, type Session } from '../../store/session'
+import { useBoard } from '../../store/boardStore'
+import { useUi } from '../../store/uiStore'
+import { formatMult, formatNumber, formatTime } from '../../utils/format'
+import { PerkIcon, PowerIcon } from '../game/arcadeIcons'
+import { Board } from '../game/Board'
+import { Button } from '../ui/Button'
+import { CountUp } from '../ui/CountUp'
+import { Dialog } from '../ui/Dialog'
+import { LogoLine } from '../ui/Logo'
+import { HelpPanel } from './HelpPanel'
+import { OutcomeDialog } from './OutcomeDialog'
+import { SettingsPanel } from './SettingsPanel'
+
+export function GameScreen() {
+  const session = useGame((s) => s.session)
+  const outcome = useGame((s) => s.outcome)
+  const outcomeDelay = useGame((s) => s.outcomeDelay)
+  const { overlay, confirm, openOverlay, ask, navigate } = useUi()
+  const curtain = useUi((s) => s.curtain)
+  const id = session?.id
+  const [revealed, setRevealed] = useState<string | null>(null)
+  const showOutcome = outcome !== null && revealed === id
+
+  // O resultado espera a última carta pousar.
+  useEffect(() => {
+    if (!outcome || !id) return
+    const timer = setTimeout(() => { setRevealed(id) }, outcomeDelay)
+    return () => { clearTimeout(timer) }
+  }, [outcome, outcomeDelay, id])
+
+  const paused = overlay !== null || confirm !== null
+  useEffect(() => {
+    if (paused || curtain !== 'idle') return
+    let last = performance.now()
+    const timer = setInterval(() => {
+      const now = performance.now()
+      // Aba escondida não conta tempo.
+      if (!document.hidden) useGame.getState().tick(Math.min(1000, now - last))
+      last = now
+    }, 250)
+    return () => { clearInterval(timer) }
+  }, [paused, curtain])
+
+  const askRestart = useCallback(() => {
+    const now = useGame.getState().session
+    if (!now) return
+    const restart = () => { navigate('game', () => { useGame.getState().restart() }) }
+    if (!started(now)) restart()
+    else if (now.kind === 'arcade') ask({ title: 'Começar outra corrida?', text: `Você volta à rodada 1 e perde a corrida atual, na rodada ${now.run.round}.`, yes: 'Começar outra', onYes: () => { navigate('game', () => { useGame.getState().giveUpRun(); useGame.getState().startArcade() }) } })
+    else ask({ title: 'Recomeçar a partida?', text: 'As mesmas cartas voltam à posição inicial. O andamento atual será perdido.', yes: 'Recomeçar', onYes: restart })
+  }, [ask, navigate])
+
+  const quit = () => { navigate('menu', () => { useGame.getState().leave() }) }
+  useGameKeys(!paused && outcome === null && curtain === 'idle', askRestart)
+
+  if (!session) return null
+  return (
+    <>
+      <main className="game" data-mode={session.kind} inert={paused || showOutcome}>
+        <Hud session={session} onPause={() => { openOverlay('pause') }} />
+        {session.kind === 'arcade' && <ArcadeBar session={session} />}
+        <Board key={session.id} session={session} />
+        <StuckBanner session={session} onRestart={askRestart} />
+        <Controls session={session} onOptions={() => { openOverlay('settings') }} />
+      </main>
+      <AnimatePresence>
+        {overlay === 'pause' && (
+          <Dialog key="pause" title="Pausa" onClose={() => { openOverlay(null) }}>
+            <p className="pause-line">{formatTime(useGame.getState().elapsed)}, {formatNumber(snapshotOf(session).score)} pontos</p>
+            {session.kind === 'arcade' && session.run.perks.length > 0 && (
+              <ul className="codex codex-tight">{session.run.perks.map((p) => <li key={p}><PerkIcon id={p} /><b>{PERKS[p].name}</b><span>{PERKS[p].text}</span></li>)}</ul>
+            )}
+            <div className="stack">
+              <Button tone="primary" size="lg" data-autofocus onClick={() => { openOverlay(null) }}>Voltar ao jogo</Button>
+              <Button onClick={askRestart}>{session.kind === 'arcade' ? 'Começar outra corrida' : 'Recomeçar partida'}</Button>
+              <Button onClick={() => { openOverlay('settings') }}>Configurações</Button>
+              <Button onClick={() => { openOverlay('help') }}>Como jogar</Button>
+              <Button onClick={quit}>Salvar e sair</Button>
+            </div>
+          </Dialog>
+        )}
+        {overlay === 'settings' && (
+          <Dialog key="settings" title="Configurações" wide onClose={() => { openOverlay(null) }}>
+            <div className="dialog-scroll"><SettingsPanel /></div>
+            <div className="actions"><Button tone="primary" data-autofocus onClick={() => { openOverlay(null) }}>Voltar ao jogo</Button></div>
+          </Dialog>
+        )}
+        {overlay === 'help' && (
+          <Dialog key="help" title="Como jogar" wide onClose={() => { openOverlay(null) }}>
+            <div className="dialog-scroll"><HelpPanel /></div>
+            <div className="actions"><Button tone="primary" data-autofocus onClick={() => { openOverlay(null) }}>Voltar ao jogo</Button></div>
+          </Dialog>
+        )}
+        {showOutcome && !confirm && <OutcomeDialog key={`outcome-${outcome.kind === 'arcade' ? outcome.run.picksLeft : ''}`} session={session} outcome={outcome} onQuit={quit} />}
+      </AnimatePresence>
+    </>
+  )
+}
+
+function Clock() {
+  const seconds = useGame((s) => Math.floor(s.elapsed / 1000))
+  return <>{formatTime(seconds * 1000)}</>
+}
+
+/** Rótulo abreviado no celular; leitores de tela ouvem sempre o nome inteiro. */
+function Label({ full, short }: { full: string; short: string }) {
+  return <><span className="label-full">{full}</span><span className="label-short" aria-hidden="true">{short}</span></>
+}
+
+function Hud({ session, onPause }: { session: Session; onPause: () => void }) {
+  const snapshot = snapshotOf(session)
+  const arcade = session.kind === 'arcade' ? arcadeSnapshotOf(session).arcade : null
+  const goal = session.kind === 'arcade' ? session.config.target : null
+  return (
+    <header className="hud">
+      <LogoLine />
+      <dl>
+        <div className="meter meter-score">
+          <dt>{goal ? `Meta ${formatNumber(goal)}` : 'Pontos'}</dt>
+          <dd><CountUp value={snapshot.score} /></dd>
+          {goal && <i style={{ transform: `scaleX(${Math.min(1, snapshot.score / goal)})` }} />}
+        </div>
+        <div className="meter" data-alert={(arcade && arcade.movesLeft <= 10) || undefined}>
+          <dt>{arcade ? 'Restam' : <Label full="Movimentos" short="Mov." />}</dt>
+          <dd><CountUp value={arcade ? arcade.movesLeft : snapshot.moves} duration={0.2} /></dd>
+        </div>
+        {session.kind === 'arcade' && arcade
+          ? (
+            <div className="meter meter-mult" data-hot={arcade.combo >= 4 || undefined}>
+              <dt>Combo {arcade.combo}</dt>
+              <dd key={arcade.combo} className="pop">{formatMult(multiplier(session.config, arcade.combo))}</dd>
+            </div>
+          )
+          : <div className="meter"><dt>Tempo</dt><dd><Clock /></dd></div>}
+        <div className="meter">
+          <dt><Label full="Sequências" short="Seq." /></dt>
+          <dd key={snapshot.table.completed.length} className="pop">{snapshot.table.completed.length}<small>/8</small></dd>
+        </div>
+      </dl>
+      <Button icon={<Pause />} aria-label="Pausar" onClick={onPause} />
+    </header>
+  )
+}
+
+function ArcadeBar({ session }: { session: ArcadeSession }) {
+  const notify = useUi((s) => s.notify)
+  const targeting = useBoard((s) => s.targeting)
+  const state = arcadeSnapshotOf(session)
+  const { config } = session
+  const modifier = MODIFIERS[config.modifier]
+  const goal = objectiveProgress(config, state)
+  const { powers, wild, spark } = state.arcade
+  const slots = powerSlots(session.run.perks)
+  return (
+    <section className="arcade-bar" aria-label="Rodada do Arcade">
+      <p className="chip chip-round">Rodada {config.round}<small>/{TOTAL_ROUNDS}</small></p>
+      <button type="button" className="chip" data-tone={modifier.tone} onClick={() => { notify(modifier.text) }} title={modifier.text}>
+        <b>{modifier.name}</b><span>{modifier.text}</span>
+      </button>
+      <button
+        type="button"
+        className="chip chip-goal"
+        data-state={goal.done ? 'done' : goal.failed ? 'failed' : 'open'}
+        onClick={() => { notify(`Objetivo: ${objectiveText(config.objective)}. Vale uma recompensa extra`) }}
+      >
+        <b data-state-label={goal.done ? 'Cumprido' : goal.failed ? 'Perdido' : undefined}>{goal.done ? 'Objetivo cumprido' : goal.failed ? 'Objetivo perdido' : 'Objetivo'}</b>
+        <span>{objectiveText(config.objective)}{!goal.done && !goal.failed && goal.goal > 1 && config.objective.id !== 'spare' ? ` (${goal.value}/${goal.goal})` : ''}</span>
+      </button>
+      <div className="powers" role="group" aria-label="Poderes">
+        {wild && <span className="active-power">Salto pronto</span>}
+        {spark > 0 && <span className="active-power">Faísca: {spark}</span>}
+        {Array.from({ length: slots }, (_, i) => {
+          const power = powers[i]
+          if (!power) return <span key={i} className="power-slot" aria-hidden="true" />
+          return (
+            <button
+              key={i}
+              type="button"
+              className="power"
+              aria-pressed={targeting === power}
+              disabled={config.modifier === 'eclipse'}
+              title={`${POWERS[power].name}: ${POWERS[power].text}`}
+              aria-label={`${POWERS[power].name}: ${POWERS[power].text}`}
+              onClick={() => { castPower(power) }}
+            >
+              <PowerIcon id={power} />
+              <span>{POWERS[power].name}</span>
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function StuckBanner({ session, onRestart }: { session: Session; onRestart: () => void }) {
+  const { table } = snapshotOf(session)
+  if (session.status !== 'playing' || !isStuck(table)) return null
+  const undosLeft = session.kind !== 'arcade' || session.undos < undoLimit(session.run.perks)
+  return (
+    <div className="stuck" role="alert">
+      <p>Não há mais jogadas nesta mesa.</p>
+      {undosLeft && canUndo<unknown, unknown>(session.history) && <Button size="sm" tone="select" silent onClick={undoMove}>Desfazer</Button>}
+      <Button size="sm" tone="reward" onClick={onRestart}>{session.kind === 'arcade' ? 'Outra corrida' : 'Recomeçar'}</Button>
+    </div>
+  )
+}
+
+function Controls({ session, onOptions }: { session: Session; onOptions: () => void }) {
+  const { table } = snapshotOf(session)
+  const left = session.kind === 'arcade' ? undoLimit(session.run.perks) - session.undos : null
+  const dealError = validateDeal(table)
+  return (
+    <nav className="controls" aria-label="Ações da partida">
+      <Button silent icon={<Undo2 />} disabled={!canUndo<unknown, unknown>(session.history) || left === 0} onClick={undoMove} aria-keyshortcuts="Z">
+        Desfazer{left !== null && <em>{left}</em>}
+      </Button>
+      <Button silent icon={<Redo2 />} disabled={!canRedo<unknown, unknown>(session.history)} onClick={redoMove} aria-keyshortcuts="Y">Refazer</Button>
+      <Button silent tone="select" icon={<Lightbulb />} onClick={hint} aria-keyshortcuts="H">Dica</Button>
+      <Button silent tone="primary" icon={<Layers />} disabled={dealError === 'stock-empty'} onClick={deal} aria-keyshortcuts="D" className="deal-button">
+        Distribuir<i> 10 cartas</i>
+      </Button>
+      <Button icon={<Settings />} onClick={onOptions}>Opções</Button>
+    </nav>
+  )
+}

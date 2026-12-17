@@ -1,0 +1,26 @@
+import { createBot } from '../game/bot'
+import { useBoard } from '../store/boardStore'
+import { useGame } from '../store/gameStore'
+import { snapshotOf } from '../store/session'
+import { useSettings } from '../store/settingsStore'
+import { useStats } from '../store/statsStore'
+import { useUi } from '../store/uiStore'
+
+/** Ganchos para dirigir o jogo em testes manuais e automatizados. Fora do build de produção. */
+const bridge = {
+  useBoard, useGame, useSettings, useStats, useUi,
+  /** Joga sozinho até `steps` ações ou até o fim. */
+  async autoplay(steps = 2000, wait = 0): Promise<number> {
+    const bot = createBot()
+    let n = 0
+    for (; n < steps; n++) {
+      const { session, dispatch } = useGame.getState()
+      if (session?.status !== 'playing') break
+      const action = bot(snapshotOf(session).table)
+      if (!action || dispatch(action) !== null) break
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+    }
+    return n
+  },
+}
+Object.assign(window, { __spidercade: bridge })

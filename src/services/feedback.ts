@@ -1,0 +1,136 @@
+import { columnOffsets, jolt, liveLayout, toScreen } from '../animation/layout.ts'
+import { burst, floatText, webRing } from '../animation/particles.ts'
+import { currentPace, DUR, type FxCue } from '../animation/timeline.ts'
+import { POWERS } from '../modes/arcade/catalog.ts'
+import type { ArcadeEvent } from '../modes/arcade/types.ts'
+import { useGame } from '../store/gameStore.ts'
+import { snapshotOf } from '../store/session.ts'
+import { useSettings } from '../store/settingsStore.ts'
+import { useUi } from '../store/uiStore.ts'
+import { THEMES } from '../themes/themes.ts'
+import { play } from './audio.ts'
+import { listen } from './bus.ts'
+
+/** Liga a linha do tempo a som, partículas e textos flutuantes. */
+
+let pending: ReturnType<typeof setTimeout>[] = []
+const later = (ms: number, fn: () => void) => { pending.push(setTimeout(fn, ms)) }
+
+const color = (name: string) => THEMES[useSettings.getState().theme].css[name] as string
+
+/** Ponto na tela sobre a última carta da coluna. */
+function columnPoint(column: number): { x: number; y: number } {
+  const layout = liveLayout()
+  if (!layout) return { x: innerWidth / 2, y: innerHeight / 2 }
+  const { session } = useGame.getState()
+  const cards = session ? (snapshotOf(session).table.columns[column] ?? []) : []
+  const depth = columnOffsets(cards, layout).at(-1) ?? 0
+  return toScreen((layout.columnX[column] ?? 0) + layout.cardW / 2, layout.columnY + depth + layout.cardH / 2)
+}
+
+function perform(event: ArcadeEvent, comboLevel: number): void {
+  switch (event.type) {
+    case 'move': {
+      play('move')
+      const p = columnPoint(event.to)
+      burst({ ...p, count: 6, colors: [color('--table-line'), '#f2e9ce'], speed: 110, size: 5, life: 0.35, gravity: 200 })
+      break
+    }
+    case 'deal':
+      event.cardIds.forEach((_, i) => { later(i * DUR.dealStep * currentPace().scale, () => { play('dealCard', i) }) })
+      break
+    case 'flip': play('flip'); break
+    case 'complete': {
+      play('run')
+      const p = columnPoint(event.column)
+      const colors = [color('--reward'), color('--primary'), '#fff6dc', color('--selected')]
+      const pace = currentPace().scale
+      webRing(p.x, p.y, color('--reward'), 210, 0.7)
+      // As faíscas acompanham a onda, e a explosão sai quando as cartas decolam.
+      later((13 * DUR.cheerStep + DUR.cheer * 0.5) * pace, () => { burst({ ...p, count: 46, colors, speed: 420, size: 10, life: 0.9 }) })
+      const layout = liveLayout()
+      const slot = layout?.slots[event.slot]
+      if (layout && slot) {
+        const s = toScreen(slot.x + (layout.cardW * layout.slotScale) / 2, slot.y + (layout.cardH * layout.slotScale) / 2)
+        later((13 * (DUR.cheerStep + DUR.runStep) + DUR.cheer * 0.5 + DUR.run) * pace, () => {
+          webRing(s.x, s.y, color('--primary'), 95, 0.5)
+          jolt()
+          burst({ ...s, count: 22, colors, speed: 200, size: 7, life: 0.6 })
+        })
+      }
+      useUi.getState().announce('Sequência completa')
+      break
+    }
+    case 'score': {
+      const p = event.column === undefined ? { x: innerWidth / 2, y: 90 } : columnPoint(event.column)
+      const big = event.delta >= 100
+      if (event.delta > 0) {
+        play('gain', comboLevel)
+        floatText(p.x, p.y - 20, `+${event.delta}`, big ? color('--reward') : color('--primary'), big ? 44 : 26)
+      } else {
+        play('lose')
+        floatText(p.x, p.y - 10, String(event.delta), color('--danger'), 18)
+      }
+      break
+    }
+    case 'combo': if (!event.broken) play('combo', event.value); break
+    case 'power':
+      play('power')
+      { const p = event.column === undefined ? { x: innerWidth / 2, y: innerHeight * 0.4 } : columnPoint(event.column); webRing(p.x, p.y, color('--selected'), 240, 0.65) }
+      burst({ ...(event.column === undefined ? { x: innerWidth / 2, y: innerHeight * 0.4 } : columnPoint(event.column)), count: 34, colors: [color('--selected'), '#ffffff', color('--primary')], speed: 340, gravity: 0 })
+      break
+    case 'reward': play('reward'); useUi.getState().notify(`Poder novo: ${POWERS[event.power].name}`, 'reward'); break
+    case 'objective': play('reward'); useUi.getState().notify('Objetivo cumprido: uma recompensa extra', 'reward'); break
+    case 'win': celebrate(); break
+  }
+}
+
+/** Fogos curtos; a tela de resultado já pode ser usada durante eles. */
+function celebrate(): void {
+  play('win')
+  const colors = [color('--reward'), color('--primary'), color('--selected'), color('--danger'), '#fff6dc']
+  for (let i = 0; i < 9; i++) {
+    later(i * 170, () => {
+      burst({ x: innerWidth * (0.12 + Math.random() * 0.76), y: innerHeight * (0.15 + Math.random() * 0.4), count: 34, colors, speed: 380, size: 10, life: 1.1, gravity: 340 })
+    })
+  }
+}
+
+function schedule(fx: readonly FxCue[]): void {
+  let combo = 0
+  let gains = 0
+  for (const { at, event } of fx) {
+    if (event.type === 'combo') combo = event.value
+    // Vários ganhos no mesmo lance sobem em escadinha em vez de empilhar.
+    const extra = event.type === 'score' && event.delta > 0 ? gains++ * 130 : 0
+    const level = combo + gains
+    later(at + extra, () => { perform(event, level) })
+  }
+}
+
+export function startFeedback(): () => void {
+  const stop = listen((signal) => {
+    switch (signal.type) {
+      case 'timeline':
+        // Uma jogada rápida não engole a fanfarra da anterior; desfazer e recomeçar, sim.
+        if (signal.cause !== 'action') pending.forEach(clearTimeout)
+        pending = []
+        if (signal.cause === 'undo' || signal.cause === 'redo') play('undo')
+        if (signal.cause === 'intro') {
+          const steps = Math.min(27, Math.floor(signal.timeline.end / 60))
+          for (let i = 0; i < steps; i++) later(i * (signal.timeline.end / Math.max(1, steps)), () => { play('dealCard', i % 10) })
+        }
+        schedule(signal.timeline.fx)
+        break
+      case 'invalid': play('invalid'); break
+      case 'select': play('select'); break
+      case 'hint': play('hint'); break
+      case 'round-lost': later(350, () => { play('defeat') }); break
+    }
+  })
+  return () => {
+    stop()
+    pending.forEach(clearTimeout)
+    pending = []
+  }
+}

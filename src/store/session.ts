@@ -1,0 +1,39 @@
+import type { History } from '../game/history.ts'
+import { present } from '../game/history.ts'
+import type { BaseSnapshot, CoreAction, PlayStatus } from '../game/types.ts'
+import type { ArcadeAction, ArcadeRoundConfig, ArcadeRun, ArcadeSnapshot } from '../modes/arcade/types.ts'
+import type { ClassicConfig } from '../modes/classic.ts'
+
+export type SessionKind = 'classic' | 'daily' | 'arcade'
+
+interface SessionMeta {
+  readonly id: string
+  readonly hints: number
+  readonly undos: number
+  readonly status: PlayStatus
+}
+
+export interface ClassicSession extends SessionMeta {
+  readonly kind: 'classic'
+  readonly config: ClassicConfig
+  readonly history: History<BaseSnapshot, CoreAction>
+}
+
+export interface DailySession extends SessionMeta {
+  readonly kind: 'daily'
+  readonly date: string
+  readonly config: ClassicConfig
+  readonly history: History<BaseSnapshot, CoreAction>
+}
+
+export interface ArcadeSession extends SessionMeta {
+  readonly kind: 'arcade'
+  readonly run: ArcadeRun
+  readonly config: ArcadeRoundConfig
+  readonly history: History<ArcadeSnapshot, ArcadeAction>
+}
+
+export type Session = ClassicSession | DailySession | ArcadeSession
+
+export const snapshotOf = (session: Session): BaseSnapshot => present<BaseSnapshot, unknown>(session.history)
+export const arcadeSnapshotOf = (session: ArcadeSession): ArcadeSnapshot => present(session.history)
