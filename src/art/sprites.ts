@@ -1,6 +1,6 @@
 import type { Rank, Suit } from '../game/types.ts'
 import { THEMES, type ThemeId } from '../themes/themes.ts'
-import { drawBack, drawDarkBack, drawFace, type DeckId } from './cardArt.ts'
+import { drawBack, drawCatBack, drawNeonBack, drawDarkBack, drawFace, type DeckId } from './cardArt.ts'
 import { drawLetter, drawSpider, logoInk, type LogoLetter, type SpiderPose } from './logo.ts'
 import type { PixelGrid } from './pixelGrid.ts'
 
@@ -37,7 +37,13 @@ export const faceUrl = (suit: Suit, rank: Rank, compact: boolean, deck: DeckId):
   cached(`${deck}:${suit}${rank}${compact ? 'c' : ''}`, () => drawFace(suit, rank, compact, deck))
 
 export const backUrl = (theme: ThemeId, deck: DeckId): string =>
-  cached(`back:${theme}:${deck}`, () => (deck === 'escuro' ? drawDarkBack : drawBack)(THEMES[theme].back))
+  cached(`back:${theme}:${deck}`, () => {
+    const { back, scene } = THEMES[theme]
+    if (deck === 'escuro') return drawDarkBack(scene === 'vortex' ? { ...back, line: back.base } : back)
+    if (deck === 'neon') return drawNeonBack(back)
+    if (deck === 'gatos') return drawCatBack(back)
+    return drawBack(back, scene === 'vortex' ? 'spiral' : scene === 'astral' ? 'astral' : 'web')
+  })
 
 const ink = (theme: ThemeId, tone: 'primary' | 'reward' | 'selected') => {
   const { css } = THEMES[theme]

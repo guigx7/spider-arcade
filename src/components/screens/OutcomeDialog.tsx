@@ -1,4 +1,3 @@
-import { Share2, Trophy } from 'lucide-react'
 import { motion } from 'motion/react'
 import { PERKS, POWERS, TOTAL_ROUNDS } from '../../modes/arcade/catalog'
 import { useGame, type Outcome } from '../../store/gameStore'
@@ -11,6 +10,7 @@ import { OfferIcon } from '../game/arcadeIcons'
 import { Button } from '../ui/Button'
 import { CountUp } from '../ui/CountUp'
 import { Dialog } from '../ui/Dialog'
+import { PixelIcon } from '../ui/PixelIcon'
 
 export function OutcomeDialog({ session, outcome, onQuit }: { session: Session; outcome: Outcome; onQuit: () => void }) {
   if (outcome.kind === 'solitaire') return <Victory session={session} outcome={outcome} onQuit={onQuit} />
@@ -60,13 +60,13 @@ function Victory({ session, outcome, onQuit }: { session: Session; outcome: Extr
   return (
     <Dialog title={<Headline text="Vitória!" />} tone="reward" className="outcome" behind={<CardCascade />}>
       <p className="final-score"><CountUp value={result.score} from={0} duration={1} /><span>pontos</span></p>
-      <p className="compare" data-best={records.score || undefined}>{records.score && <Trophy aria-hidden="true" />}{compare}</p>
+      <p className="compare" data-best={records.score || undefined}>{records.score && <PixelIcon name="trophy" />}{compare}</p>
       <dl className="facts">
         {facts.map((f) => <div key={f.label} data-best={f.best || undefined}><dt>{f.label}</dt><dd>{f.value}</dd>{f.best && <span>Recorde</span>}</div>)}
       </dl>
       <div className="stack">
         <Button tone="primary" size="lg" data-autofocus onClick={again}>Jogar novamente</Button>
-        {session.kind === 'daily' && <Button tone="select" icon={<Share2 />} onClick={() => { void share() }}>Copiar resultado</Button>}
+        {session.kind === 'daily' && <Button tone="select" icon={<PixelIcon name="copy" />} onClick={() => { void share() }}>Copiar resultado</Button>}
         <Button onClick={onQuit}>Menu</Button>
       </div>
     </Dialog>
@@ -121,7 +121,7 @@ function RunEnd({ outcome, onQuit }: { outcome: Extract<Outcome, { kind: 'arcade
     <Dialog title={<Headline text={cleared ? 'Corrida vencida!' : 'Fim da corrida'} />} tone={cleared ? 'reward' : 'danger'} className="outcome" behind={cleared && <CardCascade />}>
       <p className="final-score"><CountUp value={run.totalScore} from={0} duration={1} /><span>pontos</span></p>
       <p className="compare" data-best={best || undefined}>
-        {best && <Trophy aria-hidden="true" />}
+        {best && <PixelIcon name="trophy" />}
         {best ? 'Sua melhor corrida' : `Sua melhor corrida tem ${formatNumber(previousBest)} pontos`}
       </p>
       <dl className="facts">

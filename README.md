@@ -44,8 +44,11 @@ O fluxo tem mão única:
 - **O save é seed + log de ações.** Restaurar reaplica o log pelo motor. Um save adulterado ou de versão antiga é descartado, nunca vira estado ilegal. Mudar `game/rng.ts`, `game/deck.ts` ou as regras invalida saves e muda os desafios diários; há um teste que trava a sequência do gerador.
 - **As 104 cartas ficam em uma só camada** e só o `transform` muda. O arraste escreve direto na posição, sem passar pelo React.
 - **Pixels exatos.** Quando cabe, a carta é ajustada a um múltiplo inteiro da arte de 51×71. Abaixo de 60 px de largura entra um desenho compacto, com índice em dobro.
-- **Dois baralhos.** O Claro e o Sombrio (`art/horror.ts`) dividem grade e índices, e são independentes do tema. A escolha fica em Configurações, em Tela.
+- **Seis temas, três cenas.** Petróleo, Rubi, Ametista e Fósforo usam a teia de seda; Vórtice e Arcano têm fundo animado, verso de carta e desenho de mesa próprios (`scene` em `themes/themes.ts`).
+- **Guia de poderes.** Abre pela tela do Arcade, pelo botão `?` ou pela tecla `I` durante a corrida, e deixa usar dali o poder que está na mão.
+- **Quatro baralhos.** Claro, Sombrio (`art/horror.ts`), Neon (`art/neon.ts`) e Gatos (`art/cats.ts`) dividem grade e índices, e são independentes do tema. A escolha fica em Configurações, em Aparência.
 - **A logo é arte do jogo.** `art/logo.ts` desenha as letras e a Aranha de Espadas, que faz as vezes do segundo "A" e também gera o favicon.
+- **Ícones próprios.** `art/icons.ts` guarda 34 ícones em grade de 12×12, no lugar de uma biblioteca de traço fino que destoava da pixel art.
 - **Carta parada não tem transform no corpo.** Inclinação, salto e virada só existem durante o movimento, para manter 60 FPS com 104 cartas.
 - **O prefixo `spidercade`** em saves e seeds é o nome antigo do projeto. Trocá-lo apagaria recordes e mudaria os desafios diários.
 - **Arcade separado.** Fica em `modes/arcade/`, com estado, pontuação, save e estatísticas próprios. O Clássico não importa nada dele.

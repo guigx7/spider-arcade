@@ -62,7 +62,7 @@
 @keyframes slide-in { from { translate: -48px 0; opacity: 0; } }
 .levels > * { animation: deal-in 420ms cubic-bezier(0.2, 1.3, 0.4, 1) both; &:nth-child(2) { animation-delay: 70ms; } &:nth-child(3) { animation-delay: 140ms; } }
 @keyframes deal-in { from { translate: 0 60px; rotate: 4deg; opacity: 0; } }
-.menu-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; margin-top: 0.2rem; & .btn { padding-inline: 0.4rem; font-size: 0.9rem; gap: 0.45rem; } }
+.menu-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; margin-top: 0.2rem; & .btn { padding-inline: 0.5rem; font-size: 0.9rem; gap: 0.5rem; } }
 .showcase { position: relative; display: grid; place-items: center; height: min(78dvh, 46vw); perspective: 900px; }
 .showcase-web { position: absolute; width: min(120%, 112dvh); color: var(--selected); opacity: 0.32; animation: turn 160s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
@@ -100,6 +100,7 @@
 .daily-today { display: grid; gap: 1rem; border-color: var(--reward); & h2 { color: var(--reward); font-size: 1.9rem; margin: 0; } }
 .daily-today h2::first-letter { text-transform: uppercase; }
 .daily-level { font-weight: 600; margin-top: -0.6rem; }
+.pixel-icon { width: 24px; height: 24px; flex: none; }
 .streak { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; & svg { color: var(--danger); } }
 .daily-history { grid-column: 1 / -1; & table { width: 100%; text-align: left; font-variant-numeric: tabular-nums; } & th { font-weight: 500; color: var(--muted); padding-bottom: 0.4rem; } & td { padding: 0.45rem 0; border-top: 2px solid color-mix(in srgb, var(--line) 45%, transparent); } }
 .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-variant-numeric: tabular-nums;
@@ -110,8 +111,8 @@
   & [data-state='future'] { opacity: 0.35; }
 }
 
-.arcade-home { display: grid; gap: 1.25rem; }
-.arcade-start { display: grid; gap: 1.4rem; border-color: var(--danger); }
+.arcade-home { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1.25rem; align-items: stretch; }
+.arcade-start { grid-column: 1 / -1; display: grid; gap: 1.4rem; border-color: var(--danger); }
 .track { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px;
   & li { position: relative; display: grid; justify-items: center; padding: 0.5rem 0.2rem 0.6rem; border-radius: 7px; background: #100d20; border: 2px solid var(--line); line-height: 1.2; }
   & b { font-family: var(--display); font-size: 1.7rem; line-height: 1; }
@@ -120,18 +121,94 @@
   & [data-state='now'] { border-color: var(--reward); background: color-mix(in srgb, var(--reward) 16%, #100d20); & b { color: var(--reward); } }
 }
 
-.stats, .settings, .help { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.25rem; align-items: start; }
-.stats { margin-bottom: 1.6rem; }
-.settings, .help { display: block; columns: 2 400px; column-gap: 1.25rem;
-  & > .panel { break-inside: avoid; margin-bottom: 1.25rem; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.25rem; align-items: start; margin-bottom: 1.6rem; }
+
+/* Configurações: aparência em cima, três ajustes iguais no meio, rodapé em faixa. Mede o próprio espaço, pois também abre em diálogo. */
+.settings-box { container: settings / inline-size; }
+.settings { display: grid; gap: 1.25rem; }
+.settings-look { display: grid; gap: 1.1rem; & h2 { margin: 0; } & .setting { margin: 0; padding: 0; } & .theme-grid { gap: 0.8rem 0.7rem; } }
+.settings-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem 2rem; padding-block: 0.9rem 1.1rem; & .setting { gap: 1.2rem; } & .actions:only-child { margin-left: auto; } & .note { width: 100%; } }
+@container settings (min-width: 620px) {
+  .settings { grid-template-columns: 1fr 1fr; }
+  .settings-look, .settings-motion, .settings-foot { grid-column: 1 / -1; }
+  .settings-motion { order: 1; } .settings-foot { order: 2; }
+  .settings-look { grid-template-columns: 1.22fr 1fr; column-gap: 1.75rem; & h2 { grid-column: 1 / -1; } & .setting { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; } & .deck-grid { flex: 1; grid-auto-rows: 1fr; } & .deck-grid .theme { grid-template-rows: 1fr auto; } & .deck-grid .theme-art { align-items: center; } }
 }
-.settings-foot { column-span: all; padding-bottom: 0.5rem; }
+@container settings (min-width: 1020px) {
+  .settings { grid-template-columns: repeat(3, 1fr); }
+  .settings-motion { grid-column: auto; order: 0; }
+}
+
+/* ---------- Cartas em miniatura ---------- */
+.mini-column { --w: 54px; flex: none; display: grid; justify-items: center; position: relative;
+  & img { width: var(--w); max-width: none; image-rendering: pixelated; filter: drop-shadow(0 2px 0 rgb(8 6 20 / 0.4)); }
+  & img + img { margin-top: calc(var(--w) * -1.03); }
+  & [data-lifted] { translate: 7px -2px; rotate: 4deg; }
+  & .mini-slot { width: var(--w); aspect-ratio: 51 / 71; border: 2px dashed var(--table-line); border-radius: 6px; }
+}
+
+/* ---------- Como jogar ---------- */
+.help { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 1.25rem; }
+.goal, .rules, .help-arcade, .help-keys { grid-column: 1 / -1; }
+.goal { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 1.35fr); align-items: center; gap: 1rem 2rem; border-color: var(--primary); & h2 { font-size: 1.9rem; } & p { font-size: 1.08rem; max-width: 40ch; } }
+.goal-run .mini-column { --w: clamp(44px, 6.2vw, 76px); display: flex; justify-content: center; padding: 14px 0 10px;
+  & img + img { margin: 0 0 0 calc(var(--w) * -0.56); }
+  & img { animation: run-wave 3.6s calc(var(--k, 0) * 70ms) steps(8) infinite; }
+}
+.goal-run img:nth-child(2) { --k: 1; } .goal-run img:nth-child(3) { --k: 2; } .goal-run img:nth-child(4) { --k: 3; } .goal-run img:nth-child(5) { --k: 4; } .goal-run img:nth-child(6) { --k: 5; } .goal-run img:nth-child(7) { --k: 6; }
+.goal-run img:nth-child(8) { --k: 7; } .goal-run img:nth-child(9) { --k: 8; } .goal-run img:nth-child(10) { --k: 9; } .goal-run img:nth-child(11) { --k: 10; } .goal-run img:nth-child(12) { --k: 11; } .goal-run img:nth-child(13) { --k: 12; }
+@keyframes run-wave { 0%, 16%, 100% { translate: 0 0; } 8% { translate: 0 -12px; } }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 1.25rem; }
+.rule { display: grid; align-content: start; gap: 0.5rem; padding: 0; overflow: hidden; padding-bottom: 1.2rem;
+  & h3 { font-size: 1.3rem; color: var(--text); margin-top: 0.5rem; }
+  & h3, & p { padding-inline: 1.1rem; }
+  & p { color: var(--muted); line-height: 1.45; }
+}
+.rule-art { display: flex; justify-content: center; align-items: center; gap: 1.5rem; min-height: 176px; padding: 1rem 0.8rem 0.8rem; background: linear-gradient(var(--table), var(--table-2)); border-bottom: 2px solid var(--line);
+  & figure { display: grid; justify-items: center; align-content: space-between; gap: 0.7rem; align-self: stretch; }
+  & figure:not(:has(.verdict)) { align-content: center; }
+  &:has(> svg) { gap: 0.8rem; }
+  & > svg { flex: none; width: 30px; height: 30px; color: var(--text); opacity: 0.8; }
+  & .deal-art { display: flex; align-items: center; gap: 6px; & .mini-column { --w: 40px; } }
+}
+.verdict { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.88rem; font-weight: 700; color: var(--danger); & svg { width: 18px; height: 18px; } &[data-ok='true'] { color: var(--primary); } }
+.scores { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.7rem; margin-bottom: 0.8rem;
+  & div { display: grid; gap: 0.15rem; padding: 0.6rem 0.8rem; border-radius: 7px; background: rgb(6 5 16 / 0.45); }
+  & dd { font-family: var(--display); font-size: 2rem; line-height: 1; } & dt { font-size: 0.9rem; color: var(--muted); }
+  & [data-tone='good'] dd { color: var(--primary); } & [data-tone='bad'] dd { color: var(--danger); }
+}
+.help-arcade { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem 2rem; border-color: var(--reward); & h2 { margin-bottom: 0.4rem; color: var(--reward); } & p { max-width: 68ch; } }
+
+/* ---------- Guia de poderes ---------- */
+/* Na partida os poderes vêm antes da explicação geral. */
+.guide { display: grid; gap: 1.25rem; &[data-live] .power-cards { order: -1; } }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0.9rem 1.8rem; counter-reset: step; margin-bottom: 1rem;
+  & li { counter-increment: step; display: grid; grid-template-columns: 34px 1fr; column-gap: 0.75rem; align-content: start; }
+  & li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 6px; background: var(--reward); color: #2b1a08; font-family: var(--display); font-size: 1.4rem; box-shadow: 0 3px 0 var(--reward-deep); }
+  & span { color: var(--muted); font-size: 0.95rem; line-height: 1.4; }
+}
+.guide-alert { margin-top: 0.8rem; font-weight: 600; color: var(--danger); }
+.power-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(240px, 30%)), 1fr)); gap: 1.25rem; }
+.power-card { display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 0.8rem;
+  &[data-held] { border-color: var(--reward); }
+  & header { display: flex; align-items: center; gap: 0.75rem; & h3 { font-size: 1.5rem; line-height: 1; color: var(--reward); } & em { margin-left: auto; } }
+  & .power-badge { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 7px; background: var(--reward); color: #2b1a08; box-shadow: 0 4px 0 var(--reward-deep); & svg { width: 24px; height: 24px; } }
+  & > p { font-weight: 600; line-height: 1.4; }
+  & dl { display: grid; align-content: start; gap: 0.55rem; font-size: 0.92rem; line-height: 1.4; } & dt { color: var(--selected); font-weight: 600; } & dd { color: var(--muted); }
+  & .btn { justify-self: start; }
+}
+.demo { display: flex; justify-content: center; align-items: center; gap: 0.5rem; min-height: 138px; padding: 0.8rem 0.4rem; border-radius: 7px; background: linear-gradient(var(--table), var(--table-2));
+  & > span { display: flex; align-items: center; gap: 8px; } & > svg { flex: none; width: 24px; height: 24px; color: var(--text); opacity: 0.8; } & .mini-column { --w: 42px; margin-inline: 2px; }
+}
+.tally { display: grid; justify-items: center; min-width: 76px; padding: 0.4rem 0.6rem 0.5rem; border-radius: 7px; border: 2px solid var(--line); background: var(--panel); & small { color: var(--muted); } & b { font-family: var(--display); font-size: 2rem; line-height: 1; } &[data-lit] { border-color: var(--reward); & b { color: var(--reward); } } }
+.arcade-powers { display: grid; justify-items: start; align-content: start; gap: 0.9rem; & h2 { margin: 0; } }
+.icon-row { display: flex; flex-wrap: wrap; gap: 0.55rem; & li { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 6px; background: var(--reward); color: #2b1a08; box-shadow: 0 3px 0 var(--reward-deep); } & [data-kind='perk'] { background: var(--panel-2); color: var(--reward); box-shadow: 0 3px 0 rgb(0 0 0 / 0.35); } }
 .stat-list div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; border-top: 2px solid color-mix(in srgb, var(--line) 40%, transparent); & dt { color: var(--muted); } & dd { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; } }
 .rate { position: relative; height: 34px; margin-bottom: 0.7rem; border-radius: 6px; background: #100d20; border: 2px solid var(--line); overflow: hidden;
   & span { position: absolute; inset: 0 auto 0 0; background: var(--primary-deep); }
   & b { position: relative; display: grid; place-items: center; height: 100%; font-size: 0.92rem; }
 }
-.keys { display: grid; gap: 0.55rem; & div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; } & dd { text-align: right; } }
+.keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0.8rem 2rem; & div { display: flex; align-items: center; gap: 0.8rem; } & dt { display: flex; gap: 4px; } }
 kbd { font-family: var(--ui); font-weight: 700; font-size: 0.9rem; padding: 0.15rem 0.55rem; border-radius: 5px; background: var(--card); color: var(--ink); box-shadow: 0 3px 0 #a2977a; white-space: nowrap; }
 
 /* ---------- Resultado ---------- */
@@ -176,11 +253,14 @@ kbd { font-family: var(--ui); font-weight: 700; font-size: 0.9rem; padding: 0.15
 @media (max-width: 470px) { .logo { --px: 3px; } }
 @media (max-height: 760px) and (min-width: 861px) { .logo { --px: 4px; } }
 @media (max-width: 560px) {
-  .menu-row { grid-template-columns: 1fr 1fr; & .btn:last-child { grid-column: 1 / -1; } }
+  .menu-nav { gap: 0.7rem; }
+  .menu-row { gap: 0.5rem; & .btn { flex-direction: column; gap: 4px; min-height: 58px; padding: 6px 2px; font-size: 0.8rem; } }
+  .btn[data-plate] { --tile: 56px; min-height: 64px; gap: 0.8rem; }
   .screen-head { display: grid; justify-items: start; gap: 0.9rem; }
   .offers { grid-template-columns: 1fr; gap: 0.9rem; }
   .offer { min-height: 0; grid-template-columns: 52px 1fr; justify-items: start; text-align: left; column-gap: 0.9rem; padding: 0.8rem; & svg { grid-row: span 3; width: 52px; height: 52px; padding: 11px; } & small { margin: 0; } }
-  .theme-grid { grid-template-columns: repeat(2, 1fr); } .deck-grid img { width: 30%; }
+  .deck-grid img { width: 30%; }
+  .goal { grid-template-columns: 1fr; }
   .dialog { padding: 1.1rem; }
   .segmented span { font-size: 0.82rem; }
 }

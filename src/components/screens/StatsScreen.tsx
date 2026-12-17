@@ -1,4 +1,3 @@
-import { Trash2 } from 'lucide-react'
 import type { SuitCount } from '../../game/types'
 import { dateKey } from '../../modes/daily'
 import { dailyStreak, useStats, type DifficultyStats } from '../../store/statsStore'
@@ -6,6 +5,7 @@ import { useUi } from '../../store/uiStore'
 import { DIFFICULTY_NAME, formatNumber, formatTime, suitsLabel } from '../../utils/format'
 import { Button } from '../ui/Button'
 import { ScreenFrame } from '../ui/ScreenFrame'
+import { PixelIcon } from '../ui/PixelIcon'
 
 const dash = (v: number | null, f: (n: number) => string = formatNumber) => (v === null ? 'Sem registro' : f(v))
 
@@ -62,7 +62,7 @@ export function StatsScreen() {
         </section>
       </div>
       <Button
-        icon={<Trash2 />}
+        icon={<PixelIcon name="trash" />}
         onClick={() => {
           ask({
             title: 'Apagar estatísticas?', text: 'Recordes, histórico diário e resultados do Arcade serão apagados. Não dá para recuperar.', yes: 'Apagar tudo',

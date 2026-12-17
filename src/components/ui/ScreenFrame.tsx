@@ -1,20 +1,20 @@
-import { ArrowLeft } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
-import { useUi } from '../../store/uiStore'
+import { useUi, type Screen } from '../../store/uiStore'
 import { Button } from './Button'
+import { PixelIcon } from './PixelIcon'
 
 /** Moldura das telas fora da mesa: voltar, título e conteúdo rolável. */
-export function ScreenFrame({ title, lead, children }: { title: string; lead?: ReactNode; children: ReactNode }) {
+export function ScreenFrame({ title, lead, back = 'menu', children }: { title: string; lead?: ReactNode; back?: Screen; children: ReactNode }) {
   const navigate = useUi((s) => s.navigate)
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !useUi.getState().confirm) navigate('menu') }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !useUi.getState().confirm) navigate(back) }
     addEventListener('keydown', key)
     return () => { removeEventListener('keydown', key) }
-  }, [navigate])
+  }, [navigate, back])
   return (
     <main className="screen">
       <header className="screen-head">
-        <Button icon={<ArrowLeft />} onClick={() => { navigate('menu') }}>Menu</Button>
+        <Button icon={<PixelIcon name="back" />} onClick={() => { navigate(back) }}>{back === 'arcade' ? 'Arcade' : 'Menu'}</Button>
         <div>
           <h1>{title}</h1>
           {lead && <p>{lead}</p>}

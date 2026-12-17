@@ -39,17 +39,13 @@
 }
 .chip-round { display: flex; align-items: center; font-family: var(--display); font-size: 1.2rem; white-space: nowrap; & small { color: var(--muted); } }
 .powers { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
-.power, .power-slot { min-width: 48px; height: 48px; border-radius: 8px; border: 2px solid var(--line); }
+.power, .power-slot { min-width: 48px; height: 48px; }
+.power-slot { border: 2px solid var(--line); border-radius: 8px; }
 .power-slot { border-style: dashed; opacity: 0.45; }
-.power {
-  display: flex; align-items: center; gap: 0.45rem; padding: 0 12px; font-weight: 700; font-size: 0.9rem; color: #33200b; background: var(--reward); border-color: color-mix(in srgb, var(--reward) 65%, white);
-  box-shadow: 0 4px 0 var(--reward-deep); transition: transform 90ms, box-shadow 90ms, filter 90ms; touch-action: manipulation;
-  & svg { width: 20px; height: 20px; stroke-width: 2.5; }
-  &:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 0 var(--reward-deep); filter: brightness(1.08); }
-  &:active:not(:disabled), &[aria-pressed='true'] { transform: translateY(4px); box-shadow: none; }
-  &[aria-pressed='true'] { background: var(--selected); border-color: #fff; color: #1b1238; }
-  &:disabled { opacity: 0.45; cursor: not-allowed; }
+.power.btn { min-height: 43px; height: 43px; padding: 0 12px; gap: 0.5rem; font-size: 0.9rem; border: 0; border-radius: 0;
+  &[aria-pressed='true'] { --accent: var(--selected); --side: var(--selected-deep); translate: 0 var(--depth); &::before { bottom: 0; } }
 }
+.power-info.btn { min-height: 43px; width: 43px; }
 .active-power { padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.85rem; font-weight: 700; color: var(--selected); border: 2px solid var(--selected); white-space: nowrap; animation: breathe 1s ease-in-out infinite alternate; }
 @keyframes breathe { to { opacity: 0.55; } }
 
@@ -121,13 +117,13 @@
 @keyframes foil { from { background-position: 130% 0; } to { background-position: -130% 0; } }
 
 /* No baralho escuro, queimar a cor não aparece: a folha acende em vez de escurecer. */
-:root[data-deck='escuro'] .card-holo { mix-blend-mode: screen; opacity: 0.6; background-image: linear-gradient(115deg, #000 20%, #7a2c68 32%, #2f3f9c 42%, #1c7a5d 52%, #7d6a22 62%, #000 74%); }
+:root:is([data-deck='escuro'], [data-deck='neon']) .card-holo { mix-blend-mode: screen; opacity: 0.6; background-image: linear-gradient(115deg, #000 20%, #7a2c68 32%, #2f3f9c 42%, #1c7a5d 52%, #7d6a22 62%, #000 74%); }
 
 /* Brilho que atravessa a carta recém-revelada. */
 .card-glint { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
   background: linear-gradient(110deg, transparent 38%, rgb(255 255 255 / 0.75) 47%, rgb(255 255 255 / 0.25) 54%, transparent 60%) 0 0 / 300% 100% no-repeat; animation: glint 420ms ease-out both;
 }
-:root[data-deck='escuro'] .card-glint { opacity: 0.4; }
+:root:is([data-deck='escuro'], [data-deck='neon']) .card-glint { opacity: 0.4; }
 @keyframes glint { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .card[data-cheer] .card-body { --ring: var(--reward); --ring-w: 3px; }
 
@@ -151,7 +147,7 @@
   .arcade-bar { flex-wrap: wrap; gap: 6px; }
   .chip { flex: 1; padding: 3px 7px; min-height: 44px; & b[data-state-label] { font-size: 0; &::after { content: attr(data-state-label); font-size: 0.92rem; } } }
   .chip-round { flex: none; font-size: 1.05rem; }
-  .powers { width: 100%; margin: 0; gap: 6px; & .power, & .power-slot { flex: 1; height: 44px; justify-content: center; } & .power > span { display: inline; } }
+  .powers { width: 100%; margin: 0; gap: 6px; & .power, & .power-slot { flex: 1; } & .power-info { min-height: 39px; } & .power-slot { height: 44px; } & .power { height: 39px; min-height: 39px; } & .power > span { display: inline; } }
   .board { border-radius: 8px; }
   .controls { gap: 6px;
     & em { position: absolute; top: 3px; right: 5px; line-height: 1.3; }
@@ -166,8 +162,8 @@
     & > .hud { grid-area: 1 / 1; } & > .arcade-bar { grid-area: 2 / 1; } & > .board { grid-area: 3 / 1; } & > .stuck { grid-area: 4 / 1; } & > .controls { grid-area: 1 / 2 / 5 / 3; }
   }
   .hud .meter { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 8px; & dd { font-size: 1.1rem; } & dt { font-size: 0.72rem; } }
-  .hud .btn { min-height: 34px; height: 34px; }
-  .chip { min-height: 38px; } .power, .power-slot { height: 38px; } .chip span { display: none; }
+  .hud .btn { min-height: 30px; height: 30px; & svg { width: 18px; height: 18px; } }
+  .chip { min-height: 38px; } .power-slot { height: 38px; } .power.btn { height: 34px; min-height: 34px; } .power-info.btn { min-height: 34px; width: 38px; } .chip span { display: none; }
   .controls { flex-direction: column; justify-content: center; gap: 9px; padding: 0;
     & .btn, & .deal-button { min-width: 0; width: 74px; flex: 1; max-height: 64px; min-height: 44px; flex-direction: column; gap: 1px; font-size: 0.72rem; padding: 2px; }
     & i { display: none; }

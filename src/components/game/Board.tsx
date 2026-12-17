@@ -12,6 +12,7 @@ import { useSettings } from '../../store/settingsStore'
 import { DIFFICULTY_NAME, suitsLabel } from '../../utils/format'
 import { PlayingCard, type CardMark } from './PlayingCard'
 import { useBoardPointer } from './useBoardPointer'
+import { TableEmblem } from './TableEmblem'
 import { Web } from './Web'
 
 const MODE_NAME = { classic: 'Clássico', daily: 'Desafio diário', arcade: 'Arcade' } as const
@@ -56,7 +57,7 @@ export function Board({ session }: { session: Session }) {
       aria-label="Mesa de jogo. Setas movem o cursor, Enter seleciona e solta, D distribui, H mostra uma dica."
       data-autofocus
     >
-      <Web rings={7} spokes={12} className="board-web" />
+      <TableEmblem className="board-web" />
       {layout && <BoardContents session={session} layout={layout} />}
     </div>
   )

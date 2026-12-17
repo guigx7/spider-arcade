@@ -46,6 +46,7 @@ export function useGameKeys(active: boolean, askRestart: () => void): void {
         case 'm': run(() => { useSettings.getState().update({ muted: !useSettings.getState().muted }) }); break
         case 'f': run(() => { void toggleFullscreen() }); break
         case 'p': run(() => { useUi.getState().openOverlay('pause') }); break
+        case 'i': if (useGame.getState().session?.kind === 'arcade') run(() => { useUi.getState().openOverlay('powers') }); break
         case 'escape': run(() => { if (!cancel()) useUi.getState().openOverlay('pause') }); break
         default: {
           const { session } = useGame.getState()

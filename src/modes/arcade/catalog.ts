@@ -12,15 +12,15 @@ export const COMBO_STEP = 0.25
 export const BASE_MULT_CAP = 4
 export const RUN_BONUS_MOVES = 8
 
-export interface PowerInfo { readonly name: string; readonly text: string; readonly targeted: boolean }
+export interface PowerInfo { readonly name: string; readonly text: string; readonly how: string; readonly tip: string; readonly targeted: boolean }
 
 export const POWERS: Record<PowerId, PowerInfo> = {
-  lantern: { name: 'Lanterna', text: 'Revela a carta oculta mais alta de cada coluna.', targeted: false },
-  leap: { name: 'Salto', text: 'O próximo movimento pode pousar em qualquer coluna.', targeted: false },
-  dye: { name: 'Tinta', text: 'Pinta a sequência decrescente do topo da coluna com o naipe da primeira carta dela.', targeted: true },
-  hourglass: { name: 'Ampulheta', text: 'Ganha 12 movimentos.', targeted: false },
-  spark: { name: 'Faísca', text: 'Dobra os pontos dos próximos 6 movimentos.', targeted: false },
-  comb: { name: 'Pente', text: 'Reordena as cartas reveladas da coluna, da maior para a menor.', targeted: true },
+  lantern: { name: 'Lanterna', text: 'Revela a carta oculta mais alta de cada coluna.', how: 'Age na hora, em todas as colunas com carta fechada.', tip: 'Quando você não sabe qual coluna vale a pena abrir.', targeted: false },
+  leap: { name: 'Salto', text: 'O próximo movimento pode pousar em qualquer coluna.', how: 'Ative e mova uma carta ou grupo para onde quiser, sem olhar o valor.', tip: 'Para destravar a mesa ou abrir uma carta fechada.', targeted: false },
+  dye: { name: 'Tinta', text: 'Pinta a sequência decrescente do topo da coluna com o naipe da primeira carta dela.', how: 'Ative e toque em uma coluna destacada.', tip: 'Em uma descida longa de naipes misturados. Se for do Rei ao Ás, ela já sai completa.', targeted: true },
+  hourglass: { name: 'Ampulheta', text: 'Ganha 12 movimentos.', how: 'Age na hora e soma ao contador Restam.', tip: 'Guarde para o fim da rodada, se a meta estiver perto.', targeted: false },
+  spark: { name: 'Faísca', text: 'Dobra os pontos dos próximos 6 movimentos.', how: 'Age na hora. O contador aparece ao lado dos poderes.', tip: 'Logo antes de completar uma sequência, com o combo alto.', targeted: false },
+  comb: { name: 'Pente', text: 'Reordena as cartas reveladas da coluna, da maior para a menor.', how: 'Ative e toque em uma coluna destacada.', tip: 'Em uma coluna bagunçada com muitas cartas abertas.', targeted: true },
 }
 export const POWER_IDS = Object.keys(POWERS) as PowerId[]
 

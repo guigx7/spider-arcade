@@ -1,4 +1,3 @@
-import { BarChart3, CalendarDays, CircleHelp, Play, Settings, Spade, Swords } from 'lucide-react'
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { backUrl, faceUrl } from '../../art/sprites'
@@ -11,9 +10,10 @@ import { isReduced, useSettings } from '../../store/settingsStore'
 import { useStats } from '../../store/statsStore'
 import { useUi } from '../../store/uiStore'
 import { formatNumber, formatTime, suitsLabel } from '../../utils/format'
-import { Web } from '../game/Web'
+import { TableEmblem } from '../game/TableEmblem'
 import { Button } from '../ui/Button'
 import { Logo } from '../ui/Logo'
+import { PixelIcon } from '../ui/PixelIcon'
 
 function describe(kind: SessionKind): string | null {
   const saved = loadSession(kind)
@@ -57,20 +57,20 @@ export function MenuScreen() {
         <h1><Logo /></h1>
         <nav className="menu-nav" aria-label="Menu principal">
           {latest && (
-            <Button tone="select" size="lg" icon={<Play />} onClick={goOn} data-autofocus>
+            <Button hero tone="select" size="lg" icon={<PixelIcon name="play" />} onClick={goOn} data-autofocus>
               Continuar<small>{latest.text}</small>
             </Button>
           )}
-          <Button tone="primary" size="lg" icon={<Spade />} onClick={() => { navigate('new') }}>Jogar<small>Paciência clássica, três dificuldades</small></Button>
-          <Button tone="reward" size="lg" icon={<CalendarDays />} onClick={() => { navigate('daily') }}>
+          <Button hero={!latest} tone="primary" size="lg" icon={<PixelIcon name="spade" />} onClick={() => { navigate('new') }}>Jogar<small>Clássico, em três dificuldades</small></Button>
+          <Button tone="reward" size="lg" icon={<PixelIcon name="calendar" />} onClick={() => { navigate('daily') }}>
             Desafio diário
-            <small>{daily?.won ? `Vencido hoje com ${formatNumber(daily.score)} pontos` : 'O mesmo baralho para todo mundo, hoje'}</small>
+            <small>{daily?.won ? `Vencido hoje com ${formatNumber(daily.score)} pontos` : 'Um baralho por dia, igual para todos'}</small>
           </Button>
-          <Button tone="danger" size="lg" icon={<Swords />} onClick={() => { navigate('arcade') }}>Arcade<small>Oito rodadas, combos e poderes</small></Button>
+          <Button tone="danger" size="lg" icon={<PixelIcon name="swords" />} onClick={() => { navigate('arcade') }}>Arcade<small>Oito rodadas, combos e poderes</small></Button>
           <div className="menu-row">
-            <Button icon={<BarChart3 />} onClick={() => { navigate('stats') }}>Estatísticas</Button>
-            <Button icon={<Settings />} onClick={() => { navigate('settings') }}>Configurações</Button>
-            <Button icon={<CircleHelp />} onClick={() => { navigate('help') }}>Como jogar</Button>
+            <Button icon={<PixelIcon name="chart" />} onClick={() => { navigate('stats') }}>Estatísticas</Button>
+            <Button icon={<PixelIcon name="gear" />} onClick={() => { navigate('settings') }}>Configurações</Button>
+            <Button icon={<PixelIcon name="help" />} onClick={() => { navigate('help') }}>Como jogar</Button>
           </div>
         </nav>
       </div>
@@ -111,7 +111,7 @@ function Showcase() {
       }}
       onPointerLeave={() => { px.set(0); py.set(0) }}
     >
-      <Web rings={6} spokes={12} className="showcase-web" />
+      <TableEmblem className="showcase-web" />
       <motion.div className="showcase-fan" style={{ rotateX, rotateY }}>
         {FAN.map((card, i) => {
           const spot = SPOTS[(i + turn) % SPOTS.length] as (typeof SPOTS)[number]

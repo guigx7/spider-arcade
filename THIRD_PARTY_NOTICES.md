@@ -6,7 +6,6 @@ Tudo é servido localmente, sem hotlink. Os textos completos estão em `public/l
 | --- | --- | --- | --- | --- | --- |
 | Pixelify Sans | Títulos e placar | Fontsource 5.3.1 | Stefie Justprince, [Google Fonts](https://fonts.google.com/specimen/Pixelify+Sans) | SIL OFL 1.1 | Nenhuma |
 | Space Grotesk | Textos e botões | Fontsource 5.3.1 | Florian Karsten, [repositório](https://github.com/floriankarsten/space-grotesk) | SIL OFL 1.1 | Nenhuma |
-| Lucide | Ícones | 1.94.0 | Lucide Contributors, [lucide.dev](https://lucide.dev) | ISC (parte MIT, Feather) | Nenhuma |
 | React | Interface | 19.3.1 | Meta e contribuidores | MIT | Nenhuma |
 | Motion | Animações | 15.0.3 | Motion | MIT | Nenhuma |
 | Zustand | Estado | 5.1.0 | Poimandres | MIT | Nenhuma |

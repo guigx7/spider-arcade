@@ -1,8 +1,10 @@
 import type { Rank, Suit } from '../game/types.ts'
 import { COURTS, COURT_H, COURT_PALETTES, COURT_W } from './courts.ts'
 import { HORROR_COURTS, HORROR_PALETTES, horrorAging, horrorBackCenter, horrorBackdrop, horrorPip, horrorSuit } from './horror.ts'
+import { CAT_PAPER, catBack, catCourt, catPip, catSuit, catUnder } from './cats.ts'
 import { bigSuit, PIPS, RANK_GLYPHS } from './glyphs.ts'
 import { mix } from './logo.ts'
+import { neonBack, neonCourt, neonPip, neonSuit, neonUnder } from './neon.ts'
 import { drawWeb, PixelGrid } from './pixelGrid.ts'
 
 export const CARD_W = 51
@@ -11,7 +13,7 @@ const CORNERS = [3, 2, 1]
 
 interface Ink { readonly body: string; readonly light: string; readonly dark: string }
 
-export type DeckId = 'claro' | 'escuro'
+export type DeckId = 'claro' | 'escuro' | 'neon' | 'gatos'
 
 interface DeckSkin {
   readonly name: string
@@ -26,7 +28,8 @@ interface DeckSkin {
 
 /**
  * No claro, copas e ouros são vermelhos e espadas e paus escuros. No sombrio, cada
- * naipe tem matiz própria sobre o preto: osso, sangue, veneno e brasa.
+ * naipe tem matiz própria sobre o preto: osso, sangue, veneno e brasa. Neon e
+ * Gatos também usam quatro cores, uma por naipe.
  */
 export const DECKS: Record<DeckId, DeckSkin> = {
   claro: {
@@ -45,6 +48,24 @@ export const DECKS: Record<DeckId, DeckSkin> = {
       clubs: { body: '#86b34a', light: '#cdef8c', dark: '#48652a' },
       hearts: { body: '#ee3349', light: '#ff8f8a', dark: '#8f1023' },
       diamonds: { body: '#ee8526', light: '#ffd07a', dark: '#93480f' },
+    },
+  },
+  neon: {
+    name: 'Neon', face: '#0b0a20', edge: '#5a55b8', shade: '#221f55', web: '#1c1a48', panel: '#0d0b26', dots: '#0d0b26',
+    ink: {
+      spades: { body: '#39c6ff', light: '#c4efff', dark: '#176a9e' },
+      clubs: { body: '#5dff8f', light: '#d3ffdf', dark: '#22914a' },
+      hearts: { body: '#ff4586', light: '#ffc2d8', dark: '#a31c50' },
+      diamonds: { body: '#ffb02e', light: '#ffe6b3', dark: '#a5670c' },
+    },
+  },
+  gatos: {
+    name: 'Gatos', face: '#ffe9ef', edge: '#ffffff', shade: '#eba6ba', web: '#ffffff', panel: '#ffffff', dots: '#ffffff',
+    ink: {
+      spades: { body: '#4b3f94', light: '#8577d6', dark: '#332a6b' },
+      clubs: { body: '#1c7457', light: '#4fb591', dark: '#12523d' },
+      hearts: { body: '#cf2f66', light: '#ff7fa4', dark: '#971c48' },
+      diamonds: { body: '#b4510e', light: '#ee9150', dark: '#7f3706' },
     },
   },
 }
@@ -82,10 +103,19 @@ const LAYOUT: Partial<Record<Rank, readonly (readonly [number, number])[]>> = {
 export function drawFace(suit: Suit, rank: Rank, compact = false, deck: DeckId = 'claro'): PixelGrid {
   const skin = DECKS[deck]
   const ink = skin.ink[suit]
-  const g = cardBase(skin.face, skin.edge, skin.shade)
+  const paper = deck === 'gatos' ? CAT_PAPER[suit] : skin
+  const g = cardBase(paper.face, paper.edge, paper.shade)
   const dark = deck === 'escuro'
+  if (deck === 'neon') neonUnder(g, suit, compact)
+  if (deck === 'gatos') catUnder(g, suit)
   if (dark) horrorAging(g, suit, rank, CARD_W, CARD_H, compact ? 29 : undefined)
   const fill = { '#': ink.body, '+': ink.light, '-': ink.dark }
+  const emblem = (size: number, x: number, y: number) => {
+    if (dark) horrorSuit(g, suit, size, x, y, fill)
+    else if (deck === 'neon') neonSuit(g, suit, size, x, y)
+    else if (deck === 'gatos') catSuit(g, suit, size, x, y, fill)
+    else g.stamp(bigSuit(suit, size), x, y, fill)
+  }
 
   if (compact) {
     // Cartas estreitas (celular): índice em dobro e um único naipe grande.
@@ -99,8 +129,7 @@ export function drawFace(suit: Suit, rank: Rank, compact = false, deck: DeckId =
       return [wide, wide]
     })
     g.stamp(pip, CARD_W - 18, 6, { '#': ink.body })
-    if (dark) horrorSuit(g, suit, 31, 10, 31, fill)
-    else g.stamp(bigSuit(suit, 31), 10, 31, fill)
+    emblem(31, 10, 31)
     return g
   }
 
@@ -114,6 +143,11 @@ export function drawFace(suit: Suit, rank: Rank, compact = false, deck: DeckId =
   if (rank >= 11) {
     const x = (CARD_W - COURT_W) / 2
     const y = (CARD_H - COURT_H) / 2
+    if (deck === 'neon' || deck === 'gatos') {
+      (deck === 'neon' ? neonCourt : catCourt)(g, suit, rank, x, y, COURT_W, COURT_H)
+      g.frame(x - 1, y - 1, COURT_W + 2, COURT_H + 2, ink.body)
+      return g
+    }
     const palette = (dark ? HORROR_PALETTES : COURT_PALETTES)[suit]
     const court = (dark ? HORROR_COURTS : COURTS)[rank as 11 | 12 | 13]
     g.rect(x - 1, y - 1, COURT_W + 2, COURT_H + 2, skin.panel)
@@ -128,9 +162,9 @@ export function drawFace(suit: Suit, rank: Rank, compact = false, deck: DeckId =
   }
 
   if (rank === 1) {
-    drawWeb(g, 25, 35, [7, 13, 19], 8, skin.web, 1.1)
-    if (dark) horrorSuit(g, suit, 29, 11, 21, fill)
-    else g.stamp(bigSuit(suit, 25), 13, 23, fill)
+    if (deck !== 'gatos') drawWeb(g, 25, 35, [7, 13, 19], 8, skin.web, 1.1)
+    if (deck === 'claro') emblem(25, 13, 23)
+    else emblem(29, 11, deck === 'gatos' ? 23 : 21)
     return g
   }
 
@@ -141,13 +175,81 @@ export function drawFace(suit: Suit, rank: Rank, compact = false, deck: DeckId =
       horrorPip(g, suit, px, py, ink.body, skin.face)
       continue
     }
-    g.stamp(PIPS[suit], px, py, { '#': ink.body })
-    g.set(px + 2, py + 2, ink.light)
+    if (deck === 'neon') neonPip(g, suit, px, py)
+    else if (deck === 'gatos') catPip(g, suit, px, py, ink.body, ink.light)
+    else {
+      g.stamp(PIPS[suit], px, py, { '#': ink.body })
+      g.set(px + 2, py + 2, ink.light)
+    }
   }
   return g
 }
 
-export function drawBack(colors: BackColors): PixelGrid {
+export type BackMotif = 'web' | 'spiral' | 'astral'
+
+/** Espiral de oito braços com losangos na moldura. */
+function drawSpiralBack(colors: BackColors): PixelGrid {
+  const g = cardBase(colors.edge, colors.edge, colors.line)
+  g.rect(4, 4, CARD_W - 8, CARD_H - 8, colors.base)
+  for (let y = 5; y < CARD_H - 5; y++) for (let x = 5; x < CARD_W - 5; x++) {
+    const dx = x - 25, dy = (y - 35) * 0.82
+    const d = Math.hypot(dx, dy)
+    const turn = Math.atan2(dy, dx) * 4 + d * 0.42
+    if (d > 4 && d < 24 && Math.sin(turn) > 0.1) g.set(x, y, colors.deep)
+    if (d > 5 && d < 22 && Math.sin(turn) > 0.93) g.set(x, y, colors.line)
+    if (d >= 24 && (x + y) % 4 === 0 && (x - y) % 4 === 0) g.set(x, y, colors.deep)
+  }
+  g.frame(6, 6, CARD_W - 12, CARD_H - 12, colors.line)
+  for (const [x, y] of [[6, 6], [44, 6], [6, 64], [44, 64]] as const) {
+    for (let j = -3; j <= 3; j++) g.rect(x - (3 - Math.abs(j)), y + j, 7 - 2 * Math.abs(j), 1, Math.abs(j) < 2 ? colors.deep : colors.edge)
+    g.set(x, y, colors.edge)
+  }
+  // Olho do redemoinho: naipe de espadas com oito patas, a mesma aranha da casa.
+  g.rect(21, 31, 9, 9, colors.edge)
+  g.rect(20, 33, 11, 5, colors.edge)
+  g.rect(23, 29, 5, 13, colors.edge)
+  for (const s of [-1, 1]) for (const [x, y] of [[4, -3], [5, 0], [4, 3]] as const) g.rect(25 + s * x, 35 + y, 1, 1, colors.base)
+  g.stamp(['...#...', '..###..', '.#####.', '#######', '#.###.#', '..###..', '.#####.'], 22, 32, { '#': colors.deep })
+  return g
+}
+
+/** Sol e lua de tarô, estrelas e moldura dupla. */
+function drawAstralBack(colors: BackColors): PixelGrid {
+  const g = cardBase(colors.base, colors.edge, colors.deep)
+  const glow = mix(colors.base, colors.line, 0.35)
+  g.frame(3, 3, CARD_W - 6, CARD_H - 6, colors.line)
+  g.frame(5, 5, CARD_W - 10, CARD_H - 10, glow)
+  const cx = 25, cy = 35
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2
+    const long = k % 2 === 0
+    const [r0, r1] = [11, long ? 19 : 15]
+    g.line(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0, cx + Math.cos(a) * r1, cy + Math.sin(a) * r1, long ? colors.line : glow)
+  }
+  for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) {
+    const d = Math.hypot(x, y)
+    if (d > 9.6) continue
+    const moon = Math.hypot(x - 4, y + 1) > 7.6
+    if (d > 8.6) g.set(cx + x, cy + y, colors.edge)
+    else g.set(cx + x, cy + y, moon ? colors.line : colors.deep)
+  }
+  // Rosto adormecido da lua e a estrela que ela guarda.
+  g.rect(cx - 6, cy - 1, 2, 1, colors.deep)
+  g.rect(cx - 5, cy + 3, 2, 1, colors.deep)
+  const star = (x: number, y: number, size: number, color: string) => {
+    g.rect(x - size, y, size * 2 + 1, 1, color)
+    g.rect(x, y - size, 1, size * 2 + 1, color)
+    if (size > 1) g.rect(x - 1, y - 1, 3, 3, color)
+  }
+  star(cx + 4, cy, 3, colors.edge)
+  for (const [x, y] of [[11, 12], [39, 12], [11, 58], [39, 58]] as const) star(x, y, 2, colors.line)
+  for (const [x, y] of [[25, 10], [25, 60], [18, 15], [32, 15], [18, 55], [32, 55], [8, 22], [42, 22], [8, 48], [42, 48], [8, 35], [42, 35]] as const) g.set(x, y, colors.edge)
+  return g
+}
+
+export function drawBack(colors: BackColors, motif: BackMotif = 'web'): PixelGrid {
+  if (motif === 'spiral') return drawSpiralBack(colors)
+  if (motif === 'astral') return drawAstralBack(colors)
   const g = cardBase(colors.base, colors.edge, colors.deep)
   for (let y = 4; y < CARD_H - 4; y++) {
     for (let x = 4; x < CARD_W - 4; x++) if ((x + y) % 4 === 0 && (x - y) % 4 === 0) g.set(x, y, colors.deep)
@@ -178,5 +280,18 @@ export function drawDarkBack(colors: BackColors): PixelGrid {
   for (let x = 9; x < CARD_W - 8; x += 6) for (const [y, d] of [[5, 1], [CARD_H - 6, -1]] as const) g.line(x, y, x + 2, y + d * 2, line)
   drawWeb(g, 25, 35, [9, 15, 21], 8, line, 1.25, 1.1)
   horrorBackCenter(g, 25, 35)
+  return g
+}
+
+export function drawNeonBack(colors: BackColors): PixelGrid {
+  const g = cardBase('#0b0a20', mix(colors.edge, colors.line, 0.5), '#06050f')
+  neonBack(g, mix(colors.line, '#ffffff', 0.1), mix(colors.edge, '#ffffff', 0.2))
+  return g
+}
+
+export function drawCatBack(colors: BackColors): PixelGrid {
+  const base = mix(colors.base, colors.line, 0.32)
+  const g = cardBase(base, colors.edge, colors.deep)
+  catBack(g, { ...colors, base })
   return g
 }

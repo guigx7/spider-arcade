@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { RANKS, SUITS_BY_COUNT } from '../../game/constants'
-import { CARD_H, CARD_W, DECKS, drawBack, drawDarkBack, drawFace, type DeckId } from '../cardArt'
+import { CARD_H, CARD_W, DECKS, drawBack, drawCatBack, drawDarkBack, drawNeonBack, drawFace, type DeckId } from '../cardArt'
+import { CAT_COURTS } from '../cats'
 import { HORROR_COURTS } from '../horror'
 import { COURT_H, COURT_W } from '../courts'
+import { ICONS } from '../icons'
+import { NEON_COURTS } from '../neon'
 import { drawLetter, LOGO, LOGO_H, LOGO_LINE, LOGO_W, logoInk, TINY_SPIDER } from '../logo'
 
 const hash = (data: Uint8ClampedArray) => Array.from(data).join()
@@ -23,10 +26,20 @@ describe('baralhos', () => {
       c.rows.forEach((r) => { expect(r).toHaveLength(COURT_W) })
     })
   })
+  it.each([['gatos', CAT_COURTS], ['neon', NEON_COURTS]])('as figuras de %s cabem na moldura', (_, courts) => {
+    Object.values(courts).forEach((rows) => {
+      expect(rows).toHaveLength(COURT_H)
+      rows.forEach((r) => { expect(r).toHaveLength(COURT_W) })
+    })
+  })
   it('os versos têm o tamanho da carta', () => {
     const colors = { base: '#4a3a78', deep: '#37295e', line: '#9d86d6', edge: '#d9ccf5' }
-    for (const g of [drawBack(colors), drawDarkBack(colors)]) expect([g.w, g.h]).toEqual([CARD_W, CARD_H])
+    for (const g of [drawBack(colors), drawDarkBack(colors), drawNeonBack(colors), drawCatBack(colors)]) expect([g.w, g.h]).toEqual([CARD_W, CARD_H])
   })
+})
+
+it('todo ícone tem 12 por 12', () => {
+  for (const [name, rows] of Object.entries(ICONS)) expect([name, ...rows.map((r) => r.length)]).toEqual([name, ...Array<number>(12).fill(12)])
 })
 
 describe('logo', () => {

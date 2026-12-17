@@ -1,4 +1,3 @@
-import { Download, RotateCcw } from 'lucide-react'
 import { DECKS, type DeckId } from '../../art/cardArt'
 import { faceUrl, backUrl } from '../../art/sprites'
 import { install, needsManualInstall, useCanInstall } from '../../services/install'
@@ -8,6 +7,7 @@ import { canFullscreen, toggleFullscreen, useFullscreen } from '../../utils/full
 import { Button } from '../ui/Button'
 import { Segmented, Slider, Toggle } from '../ui/Controls'
 import { play, unlockAudio } from '../../services/audio'
+import { PixelIcon } from '../ui/PixelIcon'
 
 export function SettingsPanel() {
   const s = useSettings()
@@ -15,34 +15,9 @@ export function SettingsPanel() {
   const installable = useCanInstall()
   const set = s.update
   return (
-    <div className="settings">
-      <section className="panel">
-        <h2>Som</h2>
-        <Toggle label="Som ligado" checked={!s.muted} onChange={(on) => { set({ muted: !on }) }} />
-        <Slider label="Volume geral" value={s.master} disabled={s.muted} onChange={(master) => { set({ master }) }} />
-        <Slider label="Efeitos sonoros" value={s.sfx} disabled={s.muted} onChange={(sfx) => { set({ sfx }) }} />
-        <Slider label="Música" value={s.music} disabled={s.muted} onChange={(music) => { set({ music }) }} />
-      </section>
-      <section className="panel">
-        <h2>Monitor CRT</h2>
-        <Toggle label="Efeitos CRT" checked={s.crt} onChange={(crt) => { set({ crt }) }} />
-        <Slider label="Linhas de varredura" value={s.scanlines} disabled={!s.crt} onChange={(scanlines) => { set({ scanlines }) }} />
-        <Slider label="Vinheta" value={s.vignette} disabled={!s.crt} onChange={(vignette) => { set({ vignette }) }} />
-        <Slider label="Granulação" value={s.grain} disabled={!s.crt} onChange={(grain) => { set({ grain }) }} />
-      </section>
-      <section className="panel">
-        <h2>Movimento</h2>
-        <Segmented label="Velocidade das animações" options={SPEEDS} value={s.speed} onChange={(speed) => { set({ speed }) }} />
-        <Segmented
-          label="Movimento reduzido"
-          options={[{ value: 'auto', label: 'Do sistema' }, { value: 'reduced', label: 'Ligado' }, { value: 'full', label: 'Desligado' }] as const}
-          value={s.motion}
-          onChange={(motion) => { set({ motion }) }}
-        />
-        <Slider label="Partículas" value={s.particles} onChange={(particles) => { set({ particles }) }} />
-      </section>
-      <section className="panel">
-        <h2>Tela</h2>
+    <div className="settings-box"><div className="settings">
+      <section className="panel settings-look">
+        <h2>Aparência</h2>
         <fieldset className="setting setting-stack">
           <legend>Tema</legend>
           <div className="theme-grid">
@@ -74,13 +49,40 @@ export function SettingsPanel() {
             ))}
           </div>
         </fieldset>
+      </section>
+      <section className="panel">
+        <h2>Som</h2>
+        <Toggle label="Som ligado" checked={!s.muted} onChange={(on) => { set({ muted: !on }) }} />
+        <Slider label="Volume geral" value={s.master} disabled={s.muted} onChange={(master) => { set({ master }) }} />
+        <Slider label="Efeitos sonoros" value={s.sfx} disabled={s.muted} onChange={(sfx) => { set({ sfx }) }} />
+        <Slider label="Música" value={s.music} disabled={s.muted} onChange={(music) => { set({ music }) }} />
+      </section>
+      <section className="panel settings-motion">
+        <h2>Movimento</h2>
+        <Segmented label="Velocidade das animações" options={SPEEDS} value={s.speed} onChange={(speed) => { set({ speed }) }} />
+        <Segmented
+          label="Movimento reduzido"
+          options={[{ value: 'auto', label: 'Do sistema' }, { value: 'reduced', label: 'Ligado' }, { value: 'full', label: 'Desligado' }] as const}
+          value={s.motion}
+          onChange={(motion) => { set({ motion }) }}
+        />
+        <Slider label="Partículas" value={s.particles} onChange={(particles) => { set({ particles }) }} />
+      </section>
+      <section className="panel">
+        <h2>Monitor CRT</h2>
+        <Toggle label="Efeitos CRT" checked={s.crt} onChange={(crt) => { set({ crt }) }} />
+        <Slider label="Linhas de varredura" value={s.scanlines} disabled={!s.crt} onChange={(scanlines) => { set({ scanlines }) }} />
+        <Slider label="Vinheta" value={s.vignette} disabled={!s.crt} onChange={(vignette) => { set({ vignette }) }} />
+        <Slider label="Granulação" value={s.grain} disabled={!s.crt} onChange={(grain) => { set({ grain }) }} />
+      </section>
+      <section className="panel settings-foot">
         {canFullscreen() && <Toggle label="Tela cheia" checked={fullscreen} onChange={() => { void toggleFullscreen() }} />}
-        {installable && <Button tone="primary" icon={<Download />} onClick={() => { void install() }}>Instalar o jogo</Button>}
+        <div className="actions">
+          {installable && <Button tone="primary" icon={<PixelIcon name="download" />} onClick={() => { void install() }}>Instalar o jogo</Button>}
+          <Button icon={<PixelIcon name="restart" />} onClick={s.reset}>Restaurar padrões</Button>
+        </div>
         {needsManualInstall() && <p className="note">Para instalar no iPhone ou iPad, toque em Compartilhar e depois em Adicionar à Tela de Início.</p>}
       </section>
-      <div className="settings-foot">
-        <Button icon={<RotateCcw />} onClick={s.reset}>Restaurar padrões</Button>
-      </div>
-    </div>
+    </div></div>
   )
 }

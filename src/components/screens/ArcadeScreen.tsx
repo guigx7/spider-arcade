@@ -1,4 +1,3 @@
-import { Play, Swords } from 'lucide-react'
 import { useState } from 'react'
 import { PERK_IDS, PERKS, POWER_IDS, POWERS, ROUNDS } from '../../modes/arcade/catalog'
 import { loadRun } from '../../services/sessionStorage'
@@ -9,6 +8,7 @@ import { formatNumber, suitsLabel } from '../../utils/format'
 import { PerkIcon, PowerIcon } from '../game/arcadeIcons'
 import { Button } from '../ui/Button'
 import { ScreenFrame } from '../ui/ScreenFrame'
+import { PixelIcon } from '../ui/PixelIcon'
 
 export function ArcadeScreen() {
   const stats = useStats((s) => s.arcade)
@@ -35,14 +35,14 @@ export function ArcadeScreen() {
           </ol>
           <div className="actions">
             {run && (
-              <Button tone="select" size="lg" icon={<Play />} onClick={() => { if (useGame.getState().resume('arcade')) navigate('game') }}>
+              <Button tone="select" size="lg" icon={<PixelIcon name="play" />} onClick={() => { if (useGame.getState().resume('arcade')) navigate('game') }}>
                 Continuar corrida<small>Rodada {run.round}, {formatNumber(run.totalScore)} pontos</small>
               </Button>
             )}
             <Button
               tone="danger"
               size="lg"
-              icon={<Swords />}
+              icon={<PixelIcon name="swords" />}
               onClick={() => {
                 if (run) ask({ title: 'Abandonar a corrida?', text: `Você está na rodada ${run.round}. A corrida atual será encerrada.`, yes: 'Começar outra', onYes: begin })
                 else begin()
@@ -67,13 +67,14 @@ export function ArcadeScreen() {
             <li>Entre rodadas você escolhe uma recompensa. Cumprir o objetivo especial dá uma segunda.</li>
           </ul>
         </section>
-        <section className="panel">
-          <h2>Poderes</h2>
-          <ul className="codex">{POWER_IDS.map((id) => <li key={id}><PowerIcon id={id} /><b>{POWERS[id].name}</b><span>{POWERS[id].text}</span></li>)}</ul>
-        </section>
-        <section className="panel">
-          <h2>Talentos</h2>
-          <ul className="codex">{PERK_IDS.map((id) => <li key={id}><PerkIcon id={id} /><b>{PERKS[id].name}</b><span>{PERKS[id].text}</span></li>)}</ul>
+        <section className="panel arcade-powers">
+          <h2>Poderes e talentos</h2>
+          <ul className="icon-row" aria-hidden="true">
+            {POWER_IDS.map((id) => <li key={id} title={POWERS[id].name}><PowerIcon id={id} /></li>)}
+            {PERK_IDS.map((id) => <li key={id} data-kind="perk" title={PERKS[id].name}><PerkIcon id={id} /></li>)}
+          </ul>
+          <p>Seis poderes para usar na hora certa e dez talentos que duram a corrida inteira.</p>
+          <Button tone="reward" icon={<PixelIcon name="bolt" />} onClick={() => { navigate('powers') }}>Ver o que cada um faz</Button>
         </section>
       </div>
     </ScreenFrame>

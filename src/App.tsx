@@ -9,6 +9,7 @@ import { GameScreen } from './components/screens/GameScreen'
 import { HelpPanel } from './components/screens/HelpPanel'
 import { MenuScreen } from './components/screens/MenuScreen'
 import { NewGameScreen } from './components/screens/NewGameScreen'
+import { PowersPanel } from './components/screens/PowersPanel'
 import { SettingsPanel } from './components/screens/SettingsPanel'
 import { StatsScreen } from './components/screens/StatsScreen'
 import { Button } from './components/ui/Button'
@@ -31,7 +32,8 @@ function ScreenSwitch({ screen }: { screen: Screen }) {
     case 'game': return <GameScreen />
     case 'stats': return <StatsScreen />
     case 'settings': return <ScreenFrame title="Configurações"><SettingsPanel /></ScreenFrame>
-    case 'help': return <ScreenFrame title="Como jogar"><HelpPanel /></ScreenFrame>
+    case 'powers': return <ScreenFrame title="Poderes" back="arcade"><PowersPanel /></ScreenFrame>
+    case 'help': return <ScreenFrame title="Como jogar"><HelpPanel onPowers={() => { useUi.getState().navigate('powers') }} /></ScreenFrame>
   }
 }
 

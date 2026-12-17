@@ -1,4 +1,3 @@
-import { Flame, Play, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { dailyConfig, dateKey } from '../../modes/daily'
 import { loadSession } from '../../services/sessionStorage'
@@ -8,6 +7,7 @@ import { useUi } from '../../store/uiStore'
 import { DIFFICULTY_NAME, formatNumber, formatTime, longDate, plural, suitsLabel } from '../../utils/format'
 import { Button } from '../ui/Button'
 import { ScreenFrame } from '../ui/ScreenFrame'
+import { PixelIcon } from '../ui/PixelIcon'
 
 const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 
@@ -57,12 +57,12 @@ export function DailyScreen() {
               </dl>
             )
             : <p>Vença hoje para marcar o dia no calendário.</p>}
-          <p className="streak"><Flame aria-hidden="true" /> {streak > 0 ? `${plural(streak, 'dia seguido', 'dias seguidos')}` : 'Nenhum dia seguido ainda'}</p>
+          <p className="streak"><PixelIcon name="flame" /> {streak > 0 ? `${plural(streak, 'dia seguido', 'dias seguidos')}` : 'Nenhum dia seguido ainda'}</p>
           <div className="actions">
-            {saved && <Button tone="select" icon={<Play />} onClick={goOn}>Continuar em {formatTime(saved.elapsed)}</Button>}
+            {saved && <Button tone="select" icon={<PixelIcon name="play" />} onClick={goOn}>Continuar em {formatTime(saved.elapsed)}</Button>}
             <Button
               tone="reward"
-              icon={saved || result ? <RotateCcw /> : <Play />}
+              icon={saved || result ? <PixelIcon name="restart" /> : <PixelIcon name="play" />}
               onClick={() => {
                 if (saved) ask({ title: 'Recomeçar o desafio?', text: 'O andamento de hoje será perdido. Seu recorde do dia continua.', yes: 'Recomeçar', onYes: begin })
                 else begin()

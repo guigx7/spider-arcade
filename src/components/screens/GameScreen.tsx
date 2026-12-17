@@ -1,4 +1,3 @@
-import { Layers, Lightbulb, Pause, Redo2, Settings, Undo2 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useCallback, useEffect, useState } from 'react'
 import { useGameKeys } from '../../hooks/useGameKeys'
@@ -21,7 +20,9 @@ import { Dialog } from '../ui/Dialog'
 import { LogoLine } from '../ui/Logo'
 import { HelpPanel } from './HelpPanel'
 import { OutcomeDialog } from './OutcomeDialog'
+import { PowersPanel } from './PowersPanel'
 import { SettingsPanel } from './SettingsPanel'
+import { PixelIcon } from '../ui/PixelIcon'
 
 export function GameScreen() {
   const session = useGame((s) => s.session)
@@ -86,6 +87,7 @@ export function GameScreen() {
               <Button tone="primary" size="lg" data-autofocus onClick={() => { openOverlay(null) }}>Voltar ao jogo</Button>
               <Button onClick={askRestart}>{session.kind === 'arcade' ? 'Começar outra corrida' : 'Recomeçar partida'}</Button>
               <Button onClick={() => { openOverlay('settings') }}>Configurações</Button>
+              {session.kind === 'arcade' && <Button onClick={() => { openOverlay('powers') }}>Guia de poderes</Button>}
               <Button onClick={() => { openOverlay('help') }}>Como jogar</Button>
               <Button onClick={quit}>Salvar e sair</Button>
             </div>
@@ -99,7 +101,15 @@ export function GameScreen() {
         )}
         {overlay === 'help' && (
           <Dialog key="help" title="Como jogar" wide onClose={() => { openOverlay(null) }}>
-            <div className="dialog-scroll"><HelpPanel /></div>
+            <div className="dialog-scroll"><HelpPanel onPowers={() => { openOverlay('powers') }} /></div>
+            <div className="actions"><Button tone="primary" data-autofocus onClick={() => { openOverlay(null) }}>Voltar ao jogo</Button></div>
+          </Dialog>
+        )}
+        {overlay === 'powers' && (
+          <Dialog key="powers" title="Poderes" wide tone="reward" onClose={() => { openOverlay(null) }}>
+            <div className="dialog-scroll">
+              <PowersPanel {...(session.kind === 'arcade' ? { session, onUse: (power) => { openOverlay(null); castPower(power) } } : {})} />
+            </div>
             <div className="actions"><Button tone="primary" data-autofocus onClick={() => { openOverlay(null) }}>Voltar ao jogo</Button></div>
           </Dialog>
         )}
@@ -149,7 +159,7 @@ function Hud({ session, onPause }: { session: Session; onPause: () => void }) {
           <dd key={snapshot.table.completed.length} className="pop">{snapshot.table.completed.length}<small>/8</small></dd>
         </div>
       </dl>
-      <Button icon={<Pause />} aria-label="Pausar" onClick={onPause} />
+      <Button icon={<PixelIcon name="pause" />} aria-label="Pausar" onClick={onPause} />
     </header>
   )
 }
@@ -188,7 +198,8 @@ function ArcadeBar({ session }: { session: ArcadeSession }) {
             <button
               key={i}
               type="button"
-              className="power"
+              className="btn power"
+              data-tone="reward"
               aria-pressed={targeting === power}
               disabled={config.modifier === 'eclipse'}
               title={`${POWERS[power].name}: ${POWERS[power].text}`}
@@ -200,6 +211,7 @@ function ArcadeBar({ session }: { session: ArcadeSession }) {
             </button>
           )
         })}
+        <Button className="power-info" icon={<PixelIcon name="help" />} aria-label="Guia de poderes" title="O que cada poder faz" aria-keyshortcuts="I" onClick={() => { useUi.getState().openOverlay('powers') }} />
       </div>
     </section>
   )
@@ -224,15 +236,15 @@ function Controls({ session, onOptions }: { session: Session; onOptions: () => v
   const dealError = validateDeal(table)
   return (
     <nav className="controls" aria-label="Ações da partida">
-      <Button silent icon={<Undo2 />} disabled={!canUndo<unknown, unknown>(session.history) || left === 0} onClick={undoMove} aria-keyshortcuts="Z">
+      <Button silent icon={<PixelIcon name="undo" />} disabled={!canUndo<unknown, unknown>(session.history) || left === 0} onClick={undoMove} aria-keyshortcuts="Z">
         Desfazer{left !== null && <em>{left}</em>}
       </Button>
-      <Button silent icon={<Redo2 />} disabled={!canRedo<unknown, unknown>(session.history)} onClick={redoMove} aria-keyshortcuts="Y">Refazer</Button>
-      <Button silent tone="select" icon={<Lightbulb />} onClick={hint} aria-keyshortcuts="H">Dica</Button>
-      <Button silent tone="primary" icon={<Layers />} disabled={dealError === 'stock-empty'} onClick={deal} aria-keyshortcuts="D" className="deal-button">
+      <Button silent icon={<PixelIcon name="redo" />} disabled={!canRedo<unknown, unknown>(session.history)} onClick={redoMove} aria-keyshortcuts="Y">Refazer</Button>
+      <Button silent tone="select" icon={<PixelIcon name="bulb" />} onClick={hint} aria-keyshortcuts="H">Dica</Button>
+      <Button silent tone="primary" icon={<PixelIcon name="cards" />} disabled={dealError === 'stock-empty'} onClick={deal} aria-keyshortcuts="D" className="deal-button">
         Distribuir<i> 10 cartas</i>
       </Button>
-      <Button icon={<Settings />} onClick={onOptions}>Opções</Button>
+      <Button icon={<PixelIcon name="gear" />} onClick={onOptions}>Opções</Button>
     </nav>
   )
 }

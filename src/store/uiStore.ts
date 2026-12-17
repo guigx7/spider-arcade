@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import { isReduced } from './settingsStore.ts'
 
-export type Screen = 'menu' | 'new' | 'daily' | 'arcade' | 'game' | 'stats' | 'settings' | 'help'
-export type Overlay = 'pause' | 'settings' | 'help' | null
+export type Screen = 'menu' | 'new' | 'daily' | 'arcade' | 'game' | 'stats' | 'settings' | 'help' | 'powers'
+export type Overlay = 'pause' | 'settings' | 'help' | 'powers' | null
 export type Tone = 'info' | 'good' | 'bad' | 'reward'
 
 export interface Toast { readonly id: number; readonly text: string; readonly tone: Tone }
@@ -48,7 +48,7 @@ export const useUi = create<UiStore>()((set, get) => ({
     set({ curtain: 'closing' })
     timers = [setTimeout(swap, open), setTimeout(() => { set({ curtain: 'idle' }) }, open * 2 + 60)]
   },
-  openOverlay: (overlay) => { set({ overlay }) },
+  openOverlay: (overlay) => { set(overlay === null ? { overlay } : { overlay, toast: null }) },
   ask: (confirm) => { set({ confirm }) },
   notify(text, tone = 'info') { set({ toast: { id: nextToast++, text, tone }, announcement: text }) },
   dismissToast(id) { if (get().toast?.id === id) set({ toast: null }) },
