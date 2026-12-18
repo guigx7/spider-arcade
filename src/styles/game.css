@@ -2,10 +2,7 @@
   isolation: isolate; position: absolute; inset: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 10px;
   padding: calc(10px + var(--safe-t)) calc(16px + var(--safe-r)) calc(16px + var(--safe-b)) calc(16px + var(--safe-l));
   max-width: 1720px; margin: 0 auto;
-  & > .hud { grid-row: 1; } & > .arcade-bar { grid-row: 2; } & > .board { grid-row: 3; } & > .stuck { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6rem 1.2rem; padding: 0.7rem 1rem; border-radius: 4px; background: var(--panel); border: 2px solid var(--danger); box-shadow: 0 4px 0 rgb(0 0 0 / 0.45); position: relative; z-index: 2;
-  & p { margin: 0; max-width: 46ch; color: var(--muted); & b { color: var(--danger); font-family: var(--display); font-weight: 400; font-size: 1.15rem; margin-right: 0.35rem; } }
-}
-.stuck-actions { display: flex; gap: 0.6rem; }
+  & > .hud { grid-row: 1; } & > .arcade-bar { grid-row: 2; } & > .board { grid-row: 3; } & > .stuck { grid-row: 4; } & > .controls { grid-row: 5; }
 }
 
 /* ---------- Placar ---------- */
@@ -25,16 +22,21 @@
 }
 .meter-score dd { color: var(--primary); }
 /* Ritmo do Clássico: um selo de fogo preso ao medidor de movimentos. */
-.rhythm { position: absolute; z-index: 1; right: -6px; top: -9px; display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px 2px 4px; border-radius: 999px;
-  font-family: var(--display); font-size: 0.85rem; line-height: 1; color: #1c1208; background: var(--reward); box-shadow: 0 2px 0 rgb(0 0 0 / 0.4);
-  animation: rhythm-pop 320ms cubic-bezier(0.3, 1.8, 0.5, 1);
+/* Ritmo do Clássico: etiqueta em pixel dentro do medidor, à direita do número. */
+.rhythm { --tag: var(--reward); position: absolute; right: 8px; bottom: 7px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px 3px 5px; border-radius: 2px;
+  font-family: var(--display); font-size: 0.95rem; line-height: 1; color: var(--tag); background: #120e22; border: 2px solid var(--tag); box-shadow: 0 2px 0 rgb(0 0 0 / 0.5);
+  animation: rhythm-pop 240ms steps(3);
   & svg { width: 12px; height: 12px; }
-  &[data-heat='2'] { background: linear-gradient(var(--reward), var(--danger)); }
-  &[data-heat='3'] { background: linear-gradient(#fff6dc, var(--reward) 40%, var(--danger)); animation: rhythm-pop 320ms cubic-bezier(0.3, 1.8, 0.5, 1), rhythm-burn 0.5s steps(2) infinite 320ms; }
+  &[data-heat='2'] { --tag: #ff9b4a; }
+  &[data-heat='3'] { --tag: var(--danger); animation: rhythm-pop 240ms steps(3), rhythm-burn 0.6s steps(1) infinite 240ms; }
 }
-.meter:has(> .rhythm) { overflow: visible; }
-@keyframes rhythm-pop { from { scale: 1.6; rotate: -12deg; } }
-@keyframes rhythm-burn { 50% { filter: brightness(1.3); } }
+.meter:has(> .rhythm) { padding-right: 62px; }
+@media (max-width: 640px) {
+  .meter:has(> .rhythm) { padding-right: 12px; }
+  .rhythm { top: 4px; bottom: auto; right: 4px; padding: 1px 3px; font-size: 0.7rem; & svg { display: none; } }
+}
+@keyframes rhythm-pop { from { translate: 0 -4px; } }
+@keyframes rhythm-burn { 50% { color: #fff6dc; } }
 .meter-mult {
   isolation: isolate; transition: border-color 200ms, box-shadow 200ms;
   & dt, & dd { position: relative; z-index: 1; }
@@ -179,7 +181,8 @@
   background: linear-gradient(115deg, #fff 20%, #ffc1ec 32%, #b9c8ff 42%, #b5ffe3 52%, #fff3b8 62%, #fff 74%) 0 0 / 260% 100%;
   animation: foil 1.5s linear infinite;
 }
-@keyframes foil { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+/* Com 260% de largura, ir de 0 a -162,5% anda exatamente uma folha: o laço emenda sem salto. */
+@keyframes foil { from { background-position: 0 0; } to { background-position: -162.5% 0; } }
 
 /* No baralho escuro, queimar a cor não aparece: a folha acende em vez de escurecer. */
 :root:is([data-deck='escuro'], [data-deck='neon'], [data-deck='abissal'], [data-deck='celeste']) .card-holo { mix-blend-mode: screen; opacity: 0.6; background-image: linear-gradient(115deg, #000 20%, #7a2c68 32%, #2f3f9c 42%, #1c7a5d 52%, #7d6a22 62%, #000 74%); }
@@ -199,7 +202,10 @@
   & .deal-button { min-width: 190px; & .btn-label { display: inline; } }
   & i { font-style: normal; }
 }
-.stuck { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.7rem 1rem; padding: 0.6rem 1rem 0.85rem; border-radius: 10px; background: var(--panel); border: 2px solid var(--danger); font-weight: 600; }
+.stuck { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6rem 1.2rem; padding: 0.7rem 1rem; border-radius: 4px; background: var(--panel); border: 2px solid var(--danger); box-shadow: 0 4px 0 rgb(0 0 0 / 0.45); position: relative; z-index: 2;
+  & p { margin: 0; max-width: 46ch; color: var(--muted); & b { color: var(--danger); font-family: var(--display); font-weight: 400; font-size: 1.15rem; margin-right: 0.35rem; } }
+}
+.stuck-actions { display: flex; gap: 0.6rem; }
 
 /* ---------- Tablet e celular ---------- */
 @media (max-width: 1100px) { .power > span { display: none; } .hud-logo { display: none; } .hud dl { margin-left: 0; flex: 1; } .meter { flex: 1; } }
