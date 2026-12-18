@@ -6,7 +6,7 @@ import type { ArcadeEvent } from '../modes/arcade/types.ts'
 import { useGame } from '../store/gameStore.ts'
 import { snapshotOf } from '../store/session.ts'
 import { useSettings } from '../store/settingsStore.ts'
-import { tallyLength, useTally } from '../store/tallyStore.ts'
+import { useTally } from '../store/tallyStore.ts'
 import { useUi } from '../store/uiStore.ts'
 import { THEMES } from '../themes/themes.ts'
 import { play } from './audio.ts'
@@ -75,8 +75,7 @@ function perform(event: ArcadeEvent, comboLevel: number): void {
       break
     }
     case 'tally': {
-      const p = columnPoint(event.column)
-      useTally.getState().show(event, p.x, p.y)
+      useTally.getState().show(event)
       break
     }
     case 'combo': comboFx(event); break
@@ -141,14 +140,12 @@ function schedule(fx: readonly FxCue[]): void {
   let combo = 0
   let gains = 0
   let tally: Extract<ArcadeEvent, { type: 'tally' }> | null = null
-  let tallyAt = 0
   for (const { at, event } of fx) {
     if (event.type === 'combo') combo = event.value
-    if (event.type === 'tally') { tally = event; tallyAt = at }
+    if (event.type === 'tally') tally = event
     // O total da sequência sobe quando a conta termina, não junto com os outros ganhos.
     if (event.type === 'score' && tally && event.delta === tally.total && event.column === tally.column) {
-      const done = tallyAt + tallyLength(tally.steps.length) - 900
-      later(done, () => { perform(event, 12) })
+      // A própria conta mostra o total e o leva ao placar.
       tally = null
       continue
     }

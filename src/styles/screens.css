@@ -312,7 +312,10 @@ kbd { font-family: var(--ui); font-weight: 700; font-size: 0.9rem; padding: 0.15
 }
 .flip-x svg { transform: scaleX(-1); }
 .stock { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.7rem; perspective: 900px; & li { display: grid; } }
-.ware { min-height: 230px;
+.ware { min-height: 230px; display: flex; flex-direction: column; align-items: center;
+  & > span { flex: 1; }
+  & > small { margin-top: 0.2rem; }
+  & .btn { margin-top: 0.5rem; }
   &[data-kind='power'] { --rarity: var(--reward); --rarity-deep: var(--reward-deep); }
   & .btn { width: 100%; margin-top: 0.35rem; font-size: 0.78rem; padding-inline: 0.3rem; & svg { width: 14px; height: 14px; } }
   &[data-sold] { opacity: 0.45; filter: saturate(0.4); }
@@ -333,38 +336,58 @@ kbd { font-family: var(--ui); font-weight: 700; font-size: 0.9rem; padding: 0.15
 }
 
 /* ---------- Conta da sequência ---------- */
-.run-tally { position: fixed; z-index: 61; translate: -50% -100%; display: grid; justify-items: center; gap: 0.35rem; pointer-events: none; font-variant-numeric: tabular-nums;
-  animation: tally-in 260ms cubic-bezier(0.3, 1.5, 0.6, 1) both;
-  &[data-done] .run-tally-sum { opacity: 0.75; scale: 0.9; transition: opacity 200ms, scale 200ms; }
+.run-tally { position: fixed; z-index: 61; translate: -50% -50%; display: grid; justify-items: center; gap: 0.2rem; pointer-events: none; font-variant-numeric: tabular-nums; }
+.run-tally-card {
+  display: grid; justify-items: center; gap: 0.55rem; padding: 0.8rem 1rem 0.9rem; border-radius: 12px; background: var(--panel);
+  border: 3px solid var(--reward); box-shadow: 0 8px 0 var(--reward-deep), 0 0 0 4px rgb(0 0 0 / 0.35), 0 0 46px color-mix(in srgb, var(--reward) 35%, transparent);
+  animation: tally-in 380ms cubic-bezier(0.25, 1.7, 0.5, 1) both, tally-sway 2.4s ease-in-out 400ms infinite;
 }
-.run-tally-sum { display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem; border-radius: 10px; background: var(--panel); border: 3px solid var(--line); box-shadow: 0 6px 0 rgb(0 0 0 / 0.45);
-  & > b { font-family: var(--display); font-size: 1.6rem; color: var(--text); }
+.run-tally[data-phase='total'] .run-tally-card { animation: none; }
+.run-tally[data-phase='fly'] .run-tally-card { animation: tally-dim 260ms ease-out forwards; }
+.run-tally-head { font-family: var(--display); font-size: 1.05rem; color: var(--reward); }
+.run-tally-sum { display: flex; align-items: center; gap: 0.6rem;
+  & > b { font-family: var(--display); font-size: 2.2rem; color: var(--text); }
 }
-.run-tally-box { display: grid; justify-items: center; min-width: 5.2rem; padding: 0.15rem 0.6rem 0.3rem; border-radius: 6px; font-family: var(--display); font-size: 1.9rem; line-height: 1; color: #fff;
-  animation: pop 220ms cubic-bezier(0.3, 1.6, 0.6, 1);
-  & small { font-family: var(--ui); font-size: 0.68rem; font-weight: 700; opacity: 0.85; }
-  &[data-kind='chips'] { background: var(--selected-deep); box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.25); }
-  &[data-kind='mult'] { background: var(--danger-deep); box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.25); }
+.run-tally-box { display: grid; justify-items: center; min-width: 7.4rem; padding: 0.35rem 0.9rem 0.3rem; border-radius: 8px; font-family: var(--display); font-size: 2.9rem; line-height: 1; color: #fff;
+  box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.28), 0 4px 0 rgb(0 0 0 / 0.4);
+  & small { margin-top: 0.15rem; font-family: var(--ui); font-size: 0.72rem; font-weight: 700; opacity: 0.85; }
+  &[data-kind='chips'] { background: var(--selected-deep); }
+  &[data-kind='mult'] { background: var(--danger-deep); }
+  &[data-hit] { animation: tally-hit 380ms cubic-bezier(0.25, 1.9, 0.45, 1); filter: brightness(1.25); }
 }
-.run-tally-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; max-width: 330px;
-  & li { display: flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.45rem 0.15rem 0.2rem; border-radius: 6px; background: var(--panel); border: 2px solid var(--line); font-weight: 700; font-size: 0.9rem; opacity: 0.7;
-    animation: tally-step 240ms cubic-bezier(0.3, 1.6, 0.6, 1);
+.run-tally-call { display: flex; align-items: center; gap: 0.45rem; min-height: 2rem; font-weight: 700; animation: tally-call 300ms cubic-bezier(0.3, 1.7, 0.5, 1);
+  & svg { width: 28px; height: 28px; padding: 4px; border-radius: 6px; background: var(--reward); color: var(--ink, #1a1428); }
+  & b { font-family: var(--display); font-size: 1.15rem; }
+  & span { font-family: var(--display); font-size: 1.25rem; }
+  & span[data-op='chips'] { color: var(--selected); } & span[data-op='mult'], & span[data-op='times'] { color: var(--danger); }
+}
+.run-tally-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; max-width: 360px;
+  & li { display: flex; align-items: center; gap: 0.25rem; padding: 0.12rem 0.4rem 0.12rem 0.15rem; border-radius: 6px; background: var(--panel-2); border: 2px solid var(--line); font-weight: 700; font-size: 0.85rem; opacity: 0.35; filter: grayscale(1);
     & svg { width: 20px; height: 20px; padding: 3px; border-radius: 4px; background: var(--line); color: var(--text); }
-    & em { display: none; font-style: normal; font-weight: 500; font-size: 0.78rem; color: var(--muted); }
     &[data-op='chips'] span { color: var(--selected); }
     &[data-op='mult'] span, &[data-op='times'] span { color: var(--danger); }
-    &[data-active] { opacity: 1; border-color: var(--reward); & em { display: inline; } }
+    &[data-on] { opacity: 1; filter: none; }
+    &[data-active] { border-color: var(--reward); scale: 1.12; & svg { background: var(--reward); color: var(--ink, #1a1428); } }
   }
 }
-.run-tally-total { font-family: var(--display); font-size: 2.8rem; line-height: 1; color: var(--reward); text-shadow: 0 4px 0 var(--reward-deep), 0 0 24px color-mix(in srgb, var(--reward) 50%, transparent);
-  animation: tally-total 420ms cubic-bezier(0.3, 1.7, 0.6, 1) both;
+.run-tally-total { margin-top: -0.2rem; font-family: var(--display); font-size: 4.6rem; line-height: 1; color: var(--reward);
+  text-shadow: 0 5px 0 var(--reward-deep), 0 0 4px #fff6dc, 0 0 34px color-mix(in srgb, var(--reward) 70%, transparent);
+  animation: tally-total 520ms cubic-bezier(0.25, 1.8, 0.5, 1) both, tally-shake 160ms steps(2) 520ms 4;
 }
-@keyframes tally-in { from { opacity: 0; translate: -50% -80%; } }
-@keyframes tally-step { from { opacity: 0; translate: 0 10px; scale: 0.6; } }
-@keyframes tally-total { from { scale: 0.3; opacity: 0; } 60% { scale: 1.25; } }
-@media (prefers-reduced-motion: reduce) { .run-tally, .run-tally-box, .run-tally-steps li, .run-tally-total { animation: none; } }
-.arcade-start .setting { margin: 0; }
-.difficulty-note { margin-top: -0.8rem; }
+.run-tally[data-phase='fly'] .run-tally-total { transition: translate 460ms cubic-bezier(0.6, 0, 0.8, 0.4), scale 460ms ease-in, opacity 460ms ease-in; translate: var(--fly-x) var(--fly-y); scale: 0.25; opacity: 0.2; animation: none; }
+@keyframes tally-in { from { opacity: 0; scale: 0.4; rotate: -6deg; } }
+@keyframes tally-sway { 50% { rotate: 1deg; translate: 0 -3px; } }
+@keyframes tally-dim { to { opacity: 0; scale: 0.85; } }
+@keyframes tally-hit { 0% { scale: 1.35; rotate: -5deg; } 50% { scale: 0.94; rotate: 2deg; } 100% { scale: 1; rotate: 0deg; } }
+@keyframes tally-call { from { opacity: 0; scale: 0.5; translate: 0 8px; } }
+@keyframes tally-total { 0% { scale: 0.2; opacity: 0; rotate: -10deg; } 60% { scale: 1.3; rotate: 4deg; } 100% { scale: 1; opacity: 1; rotate: 0deg; } }
+@keyframes tally-shake { 50% { translate: 2px -2px; } }
+@media (max-width: 640px) {
+  .run-tally-box { min-width: 5.6rem; font-size: 2.2rem; }
+  .run-tally-total { font-size: 3.4rem; }
+}
+:root[data-motion='reduced'] .run-tally *, :root[data-motion='reduced'] .run-tally-card { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .run-tally, .run-tally * { animation: none !important; } }
 
 /* ---------- Chefes, pular rodada e apostas ---------- */
 .track li[data-boss] { border-color: color-mix(in srgb, var(--danger) 70%, var(--line)); background: color-mix(in srgb, var(--danger) 12%, #100d20);
