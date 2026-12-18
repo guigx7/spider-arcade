@@ -12,6 +12,7 @@ import { emit } from '../services/bus.ts'
 import { clearSession, loadRun, loadSession, saveRun, saveSession } from '../services/sessionStorage.ts'
 import { useBoard } from './boardStore.ts'
 import { tallyLength } from './tallyStore.ts'
+import { BANNER_MS } from './bannerStore.ts'
 import { arcadeSnapshotOf, snapshotOf, type Session, type SessionKind } from './session.ts'
 import { useStats, type GameResult, type Records } from './statsStore.ts'
 
@@ -218,7 +219,9 @@ export const useGame = create<GameStore>()((set, get) => {
         // Se a última jogada fechou uma sequência, a loja espera a conta terminar.
         const tally = timeline.fx.findLast((cue) => cue.event.type === 'tally')
         const counting = tally?.event.type === 'tally' && currentPace().scale > 0 ? tally.at + tallyLength(tally.event.steps.length) + 250 : 0
-        set({ session: step.session, outcome: conclude(step.session, elapsed), outcomeDelay: Math.max(timeline.end + 900 * currentPace().scale + 200, counting) })
+        // E a faixa de vitória ou derrota passa antes do resultado.
+        const banner = currentPace().scale > 0 ? BANNER_MS - 250 : 0
+        set({ session: step.session, outcome: conclude(step.session, elapsed), outcomeDelay: Math.max(timeline.end + 900 * currentPace().scale + 200, counting) + banner })
       } else {
         set({ session: step.session })
         saveSession(step.session, elapsed)

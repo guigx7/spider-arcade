@@ -116,18 +116,19 @@
 .card { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; -webkit-touch-callout: none; }
 .card[data-zone='stock'], .card[data-zone='done'] { pointer-events: none; }
 .card-body {
+  scale: 1; rotate: 0deg;
   --ring: transparent; --lift: 0px; --shade: 0 2px 0 rgb(10 8 24 / 0.55), 0 -1px 3px rgb(10 8 24 / 0.3);
   position: relative; width: 100%; height: 100%; border-radius: 7%/5%; translate: 0 var(--lift);
-  box-shadow: 0 0 0 var(--ring-w, 0px) var(--ring), var(--shade); transition: translate 190ms cubic-bezier(0.3, 1.9, 0.5, 1), box-shadow 120ms ease-out, filter 120ms;
+  box-shadow: 0 0 0 var(--ring-w, 0px) var(--ring), var(--shade); transition: translate 190ms cubic-bezier(0.3, 1.9, 0.5, 1), rotate 220ms cubic-bezier(0.3, 1.9, 0.5, 1), scale 220ms cubic-bezier(0.3, 1.9, 0.5, 1), box-shadow 120ms ease-out, filter 120ms;
   & img { display: block; width: 100%; height: 100%; pointer-events: none; }
 }
 .card[data-crisp] img { image-rendering: pixelated; }
 .card[data-buried] .card-body { box-shadow: none; }
 .card[data-movable] { cursor: grab; }
 @media (hover: hover) {
-  .card[data-movable]:hover .card-body { rotate: -1deg; --lift: -5px; --shade: 0 7px 0 rgb(10 8 24 / 0.4), 0 10px 16px rgb(10 8 24 / 0.5); }
+  .card[data-movable]:hover .card-body { rotate: -2deg; scale: 1.03; --lift: -7px; --shade: 0 7px 0 rgb(10 8 24 / 0.4), 0 10px 16px rgb(10 8 24 / 0.5); }
 }
-.card[data-mark='selected'] .card-body { --ring: var(--selected); --ring-w: 3px; --lift: -5px; --shade: 0 8px 0 rgb(10 8 24 / 0.35), 0 12px 18px rgb(10 8 24 / 0.5); }
+.card[data-mark='selected'] .card-body { animation: card-sway 1.6s ease-in-out infinite; --ring: var(--selected); --ring-w: 3px; --lift: -6px; --shade: 0 8px 0 rgb(10 8 24 / 0.35), 0 12px 18px rgb(10 8 24 / 0.5); }
 .card[data-mark='target'] .card-body { --ring: var(--primary); --ring-w: 3px; animation: ring 620ms ease-in-out infinite alternate; }
 .card[data-mark='drop'] .card-body { --ring: var(--primary); --ring-w: 6px; }
 .card[data-mark='hint'] .card-body { --ring: var(--selected); --ring-w: 4px; animation: hop 560ms ease-in-out infinite alternate; }
@@ -135,7 +136,7 @@
 .card[data-focused] .card-body { outline: 4px solid var(--reward); outline-offset: 1px; }
 .card[data-dimmed] .card-body { filter: brightness(0.5); }
 .card[data-shaking] .card-body { animation: refuse 420ms ease-out; }
-.card[data-dragging] { cursor: grabbing; & .card-body { --lift: -8px; --shade: 0 14px 0 rgb(10 8 24 / 0.28), 0 18px 24px rgb(10 8 24 / 0.5); transition-duration: 60ms; } }
+.card[data-dragging] { cursor: grabbing; & .card-body { rotate: 3deg; scale: 1.05; --lift: -10px; --shade: 0 14px 0 rgb(10 8 24 / 0.28), 0 18px 24px rgb(10 8 24 / 0.5); transition-duration: 60ms; } }
 @keyframes ring { to { --ring-w: 5px; box-shadow: 0 0 0 5px var(--ring), 0 0 22px color-mix(in srgb, var(--ring) 70%, transparent), var(--shade); } }
 @keyframes hop { to { translate: 0 -7px; } }
 @keyframes refuse { 0%, 60% { box-shadow: 0 0 0 4px var(--danger), var(--shade); } }
@@ -149,15 +150,17 @@
 @keyframes foil { from { background-position: 130% 0; } to { background-position: -130% 0; } }
 
 /* No baralho escuro, queimar a cor não aparece: a folha acende em vez de escurecer. */
-:root:is([data-deck='escuro'], [data-deck='neon']) .card-holo { mix-blend-mode: screen; opacity: 0.6; background-image: linear-gradient(115deg, #000 20%, #7a2c68 32%, #2f3f9c 42%, #1c7a5d 52%, #7d6a22 62%, #000 74%); }
+:root:is([data-deck='escuro'], [data-deck='neon'], [data-deck='abissal'], [data-deck='celeste']) .card-holo { mix-blend-mode: screen; opacity: 0.6; background-image: linear-gradient(115deg, #000 20%, #7a2c68 32%, #2f3f9c 42%, #1c7a5d 52%, #7d6a22 62%, #000 74%); }
 
 /* Brilho que atravessa a carta recém-revelada. */
 .card-glint { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
   background: linear-gradient(110deg, transparent 38%, rgb(255 255 255 / 0.75) 47%, rgb(255 255 255 / 0.25) 54%, transparent 60%) 0 0 / 300% 100% no-repeat; animation: glint 420ms ease-out both;
 }
-:root:is([data-deck='escuro'], [data-deck='neon']) .card-glint { opacity: 0.4; }
+:root:is([data-deck='escuro'], [data-deck='neon'], [data-deck='abissal'], [data-deck='celeste']) .card-glint { opacity: 0.4; }
 @keyframes glint { from { background-position: 100% 0; } to { background-position: 0 0; } }
-.card[data-cheer] .card-body { --ring: var(--reward); --ring-w: 3px; }
+.card[data-cheer] .card-body { --ring: var(--reward); --ring-w: 3px; animation: card-cheer 300ms cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes card-sway { 0%, 100% { rotate: -1.2deg; } 50% { rotate: 1.2deg; } }
+@keyframes card-cheer { 40% { scale: 1.12; rotate: -4deg; filter: brightness(1.3); } }
 
 /* ---------- Ações ---------- */
 .controls { display: flex; justify-content: center; gap: 12px; padding-bottom: 4px;
@@ -212,3 +215,52 @@
 @media (max-width: 760px) { .chip-perks { flex: 1; justify-content: space-between; } }
 .chip-boss { --accent: var(--danger); background: color-mix(in srgb, var(--danger) 14%, var(--panel));
   & b { display: flex; align-items: center; gap: 0.35rem; color: color-mix(in srgb, var(--danger) 55%, white); & svg { flex: none; width: 15px; height: 15px; } } }
+
+/* ---------- Faixa de impacto ---------- */
+.banner { position: fixed; inset: 0; z-index: 62; display: grid; place-items: center; pointer-events: none; }
+.banner-stripe {
+  --c: var(--reward); --d: var(--reward-deep);
+  display: grid; justify-items: center; gap: 0.2rem; width: 112vw; padding: 0.9rem 0 1.05rem; rotate: -4deg;
+  background:
+    repeating-linear-gradient(-60deg, transparent 0 22px, rgb(255 255 255 / 0.07) 22px 44px),
+    linear-gradient(180deg, color-mix(in srgb, var(--c) 30%, var(--panel)) 0%, var(--panel) 55%);
+  border-block: 5px solid var(--c); box-shadow: 0 0 0 4px rgb(0 0 0 / 0.45), 0 10px 0 var(--d), 0 0 70px color-mix(in srgb, var(--c) 45%, transparent);
+  animation: banner-in 340ms cubic-bezier(0.2, 1.4, 0.4, 1) both, banner-out 300ms cubic-bezier(0.6, 0, 0.9, 0.5) calc(var(--life, 1500ms) - 330ms) forwards;
+}
+.banner[data-tone='primary'] .banner-stripe { --c: var(--primary); --d: var(--primary-deep); }
+.banner[data-tone='select'] .banner-stripe { --c: var(--selected); --d: var(--selected-deep); }
+.banner[data-tone='danger'] .banner-stripe { --c: var(--danger); --d: var(--danger-deep); }
+.banner-text { display: flex; font-family: var(--display); font-size: clamp(2.6rem, 9vw, 5.4rem); line-height: 1; color: var(--c);
+  text-shadow: 0 5px 0 var(--d), 0 0 3px #fff6dc, 0 0 30px color-mix(in srgb, var(--c) 70%, transparent);
+  & span { display: inline-block; animation: banner-letter 420ms cubic-bezier(0.25, 1.9, 0.45, 1) calc(120ms + var(--i) * 38ms) both, banner-wave 900ms ease-in-out calc(560ms + var(--i) * 45ms) infinite; }
+}
+.banner[data-big] .banner-text { font-size: clamp(3.2rem, 12vw, 7rem); }
+.banner-sub { font-family: var(--display); font-size: clamp(1rem, 2.6vw, 1.4rem); color: var(--text); animation: banner-sub 300ms ease-out calc(200ms + var(--n) * 38ms) both; }
+@keyframes banner-in { from { translate: -110vw 0; rotate: -14deg; } }
+@keyframes banner-out { to { translate: 110vw 0; rotate: 6deg; opacity: 0.4; } }
+@keyframes banner-letter { 0% { opacity: 0; translate: 0 -60px; scale: 2.4; rotate: var(--r); } 60% { opacity: 1; translate: 0 6px; scale: 0.9; } 100% { translate: 0; scale: 1; rotate: 0deg; } }
+@keyframes banner-wave { 50% { translate: 0 -5px; } }
+@keyframes banner-sub { from { opacity: 0; translate: 0 10px; } }
+:root[data-motion='reduced'] .banner * { animation: none !important; }
+
+/* ---------- Calor do combo: a mesa e o fundo esquentam ---------- */
+.backdrop { transition: filter 600ms ease; }
+:root[data-heat='1'] .backdrop { filter: saturate(1.15) brightness(1.06); }
+:root[data-heat='2'] .backdrop { filter: saturate(1.3) brightness(1.12) hue-rotate(-6deg); }
+:root[data-heat='3'] .backdrop { filter: saturate(1.5) brightness(1.2) hue-rotate(-12deg); }
+.board { transition: box-shadow 500ms ease; }
+:root[data-heat='1'] .board { box-shadow: 0 0 0 2px color-mix(in srgb, var(--reward) 35%, transparent), 0 0 30px color-mix(in srgb, var(--reward) 18%, transparent); }
+:root[data-heat='2'] .board { animation: board-heat 1.4s ease-in-out infinite; --glow: 28%; }
+:root[data-heat='3'] .board { animation: board-heat 0.8s ease-in-out infinite; --glow: 42%; }
+@keyframes board-heat {
+  0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--reward) 50%, transparent), 0 0 34px color-mix(in srgb, var(--danger) var(--glow), transparent); }
+  50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--reward) 80%, transparent), 0 0 64px color-mix(in srgb, var(--danger) calc(var(--glow) + 14%), transparent); }
+}
+/* Brasas subindo pelas bordas da tela quando o combo pega fogo de verdade. */
+.heat-edge { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 600ms ease;
+  background: radial-gradient(120% 80% at 50% 110%, color-mix(in srgb, var(--danger) 30%, transparent), transparent 60%), radial-gradient(60% 50% at 0% 100%, color-mix(in srgb, var(--reward) 22%, transparent), transparent 70%), radial-gradient(60% 50% at 100% 100%, color-mix(in srgb, var(--reward) 22%, transparent), transparent 70%);
+}
+:root[data-heat='2'] .heat-edge { opacity: 0.55; animation: heat-flicker 1.2s steps(3) infinite; }
+:root[data-heat='3'] .heat-edge { opacity: 1; animation: heat-flicker 0.7s steps(3) infinite; }
+@keyframes heat-flicker { 50% { filter: brightness(1.25); } }
+:root[data-motion='reduced'] .board, :root[data-motion='reduced'] .heat-edge { animation: none !important; }

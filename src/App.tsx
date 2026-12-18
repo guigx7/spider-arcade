@@ -17,6 +17,7 @@ import { Dialog } from './components/ui/Dialog'
 import { ScreenFrame } from './components/ui/ScreenFrame'
 import { ToastLayer } from './components/ui/Toast'
 import { TallyLayer } from './components/fx/TallyLayer'
+import { BannerLayer } from './components/fx/BannerLayer'
 import { unlockAudio } from './services/audio'
 import { startFeedback } from './services/feedback'
 import { useGame } from './store/gameStore'
@@ -97,6 +98,7 @@ export function App() {
       <ToastLayer />
       <ParticleLayer />
       <TallyLayer />
+      <BannerLayer />
       <Curtain />
       <CrtOver />
     </MotionConfig>

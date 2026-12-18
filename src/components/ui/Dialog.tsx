@@ -54,10 +54,10 @@ export function Dialog({ title, children, onClose, wide, tone = 'plain', classNa
         aria-modal="true"
         aria-labelledby={id}
         tabIndex={-1}
-        initial={{ y: 40, scale: 0.94 }}
-        animate={{ y: 0, scale: 1 }}
-        exit={{ y: 24, scale: 0.97 }}
-        transition={{ type: 'spring', stiffness: 520, damping: 30 }}
+        initial={{ y: 70, scale: 0.82, rotate: -2.5 }}
+        animate={{ y: 0, scale: 1, rotate: 0 }}
+        exit={{ y: 30, scale: 0.94, rotate: 1, opacity: 0 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 19 }}
       >
         <h2 id={id}>{title}</h2>
         {children}

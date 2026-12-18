@@ -1,4 +1,8 @@
 import { motion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import { burst } from '../../animation/particles'
+import { play } from '../../services/audio'
+import { CountUp } from '../ui/CountUp'
 import { PERK_SLOTS, PERKS, POWERS, RARITY_NAME } from '../../modes/arcade/catalog'
 import { powerSlots } from '../../modes/arcade/mode'
 import { canBuy, earned, rerollPrice, sellPrice, type ShopRefusal } from '../../modes/arcade/run'
@@ -38,12 +42,7 @@ export function ShopDialog({ outcome, onQuit }: { outcome: Extract<Outcome, { ki
           {roundScore > 0 && `${formatNumber(roundScore)} pontos na rodada. `}Total da corrida: {formatNumber(run.totalScore)}
         </p>
         <div className="shop-head">
-          <dl className="receipt" aria-label="Moedas ganhas">
-            {lines.map((l) => <div key={l.label}><dt>{l.label}</dt><dd>+{l.value}</dd></div>)}
-          </dl>
-          <p className="purse" aria-live="polite">
-            <PixelIcon name="coin" /><strong>{formatNumber(run.coins)}</strong><span>{run.coins === 1 ? 'moeda' : 'moedas'}<small>+{earned(earnings)} nesta rodada</small></span>
-          </p>
+          <Settle lines={lines} coins={run.coins} gained={earned(earnings)} />
         </div>
 
         <h3>Sua fileira <small>{run.perks.length}/{PERK_SLOTS}. A conta passa da esquerda para a direita.</small></h3>
@@ -73,6 +72,41 @@ export function ShopDialog({ outcome, onQuit }: { outcome: Extract<Outcome, { ki
         <Button onClick={onQuit}>Salvar e sair</Button>
       </div>
     </Dialog>
+  )
+}
+
+/**
+ * Acerto de contas da rodada: cada linha do recibo entra com o som de uma
+ * moeda, a bolsa vai somando, e no fim ela estoura em moedas.
+ */
+function Settle({ lines, coins: total, gained }: { lines: readonly { label: string; value: number }[]; coins: number; gained: number }) {
+  const [step, setStep] = useState(() => (isReduced() ? lines.length : 0))
+  const purse = useRef<HTMLParagraphElement>(null)
+  const count = lines.length
+  useEffect(() => {
+    if (isReduced()) return
+    const timers = Array.from({ length: count }, (_, i) => setTimeout(() => { setStep(i + 1); play('gain', 3 + i * 3) }, 420 + i * 360))
+    timers.push(setTimeout(() => {
+      play('reward')
+      const box = purse.current?.getBoundingClientRect()
+      if (!box) return
+      const css = getComputedStyle(document.documentElement)
+      burst({ x: box.left + 40, y: box.top + box.height / 2, count: 26, colors: [css.getPropertyValue('--reward'), '#fff6dc', css.getPropertyValue('--reward-deep')], speed: 300, size: 8, life: 0.8, gravity: 520, angle: -Math.PI / 2, spread: Math.PI })
+      purse.current?.animate([{ scale: 1.15, rotate: '-2deg' }, { scale: 1, rotate: '0deg' }], { duration: 420, easing: 'cubic-bezier(0.3, 1.8, 0.5, 1)' })
+    }, 420 + count * 360 + 120))
+    return () => { timers.forEach(clearTimeout) }
+  }, [count])
+  const pending = lines.slice(step).reduce((sum, l) => sum + l.value, 0)
+  const shown = total - pending
+  return (
+    <>
+      <dl className="receipt" aria-label="Moedas ganhas">
+        {lines.map((l, i) => <div key={l.label} data-on={i < step || undefined}><dt>{l.label}</dt><dd>+{l.value}</dd></div>)}
+      </dl>
+      <p ref={purse} className="purse" aria-live="polite" data-done={step >= count || undefined}>
+        <PixelIcon name="coin" /><strong><CountUp value={shown} from={total - gained} duration={0.3} /></strong><span>{total === 1 ? 'moeda' : 'moedas'}<small>+{gained} nesta rodada</small></span>
+      </p>
+    </>
   )
 }
 

@@ -71,6 +71,7 @@ export function GameScreen() {
   if (!session) return null
   return (
     <>
+      <div className="heat-edge" aria-hidden="true" />
       <main className="game" data-mode={session.kind} inert={paused || showOutcome || choosing}>
         <Hud session={session} onPause={() => { openOverlay('pause') }} />
         {session.kind === 'arcade' && <ArcadeBar session={session} />}
@@ -147,6 +148,10 @@ function ComboMeter({ combo, mult }: { combo: number; mult: number }) {
     setChange({ kind: combo > seen ? 'up' : 'break', lost: seen - combo, n: (change?.n ?? 0) + 1 })
   }
   const heat = comboHeat(combo)
+  useEffect(() => {
+    document.documentElement.dataset['heat'] = String(heat)
+    return () => { delete document.documentElement.dataset['heat'] }
+  }, [heat])
   // Inclinação que varia a cada subida, sem sorteio no render.
   const tilt = ((combo * 37) % 13) - 6
   return (
@@ -239,7 +244,7 @@ function ArcadeBar({ session }: { session: ArcadeSession }) {
         <span className="perk-icons" aria-hidden="true">
           {Array.from({ length: PERK_SLOTS }, (_, i) => {
             const perk = session.run.perks[i]
-            return perk ? <PerkIcon key={perk} id={perk} /> : <i key={i} />
+            return perk ? <span key={perk} data-perk={perk}><PerkIcon id={perk} /></span> : <i key={i} />
           })}
         </span>
       </button>

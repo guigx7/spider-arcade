@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { drain } from '../../animation/energy'
 import { isReduced, onSystemMotionChange, useSettings } from '../../store/settingsStore'
 import { THEMES, type Scene } from '../../themes/themes'
 
@@ -165,7 +166,8 @@ export function Backdrop() {
     const loop = (now: number) => {
       frame = requestAnimationFrame(loop)
       if (now - last < FRAME_MS) return
-      clock += Math.min(0.1, (now - last) / 1000)
+      const dt = Math.min(0.1, (now - last) / 1000)
+      clock += dt * drain(dt)
       last = now
       draw()
     }

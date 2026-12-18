@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { kick } from '../../animation/energy'
 import { jolt } from '../../animation/layout'
 import { burst, webRing } from '../../animation/particles'
 import { PERKS } from '../../modes/arcade/catalog'
@@ -50,10 +51,21 @@ function TallyPanel({ shown }: { shown: ShownTally }) {
     const later = (ms: number, fn: () => void) => { timers.push(setTimeout(fn, ms)) }
     if (!reduced) {
       play('combo', 2)
-      event.steps.forEach((_, i) => { later(TALLY.intro + i * TALLY.step, () => { setStage(i + 1); play('gain', 4 + i * 2) }) })
+      event.steps.forEach((s, i) => {
+        later(TALLY.intro + i * TALLY.step, () => {
+          setStage(i + 1)
+          play('gain', 4 + i * 2)
+          // O talento salta na barra no instante em que entra na conta.
+          document.querySelector(`.perk-icons [data-perk="${s.source}"]`)?.animate(
+            [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-9px) scale(1.45) rotate(-10deg)', filter: 'brightness(1.6)' }, { transform: 'translateY(0) scale(1)' }],
+            { duration: 380, easing: 'cubic-bezier(0.3, 1.6, 0.5, 1)' },
+          )
+        })
+      })
       const total = TALLY.intro + n * TALLY.step
       later(total, () => {
         setPhase('total')
+        kick(3)
         play('milestone', Math.min(12, n * 2))
         jolt()
         const p = center('.run-tally-total', at)

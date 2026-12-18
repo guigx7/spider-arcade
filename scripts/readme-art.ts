@@ -1,6 +1,6 @@
 /** Gera a logo e a vitrine de baralhos do README: npm run readme-art */
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { DECKS, drawBack, drawCatBack, drawDarkBack, drawFace, drawNeonBack, type DeckId } from '../src/art/cardArt.ts'
+import { DECKS, drawDeckBack, drawFace, type DeckId } from '../src/art/cardArt.ts'
 import { drawLetter, drawSpider, LOGO, LOGO_H, LOGO_W, logoInk, type SpiderPose } from '../src/art/logo.ts'
 import { PixelGrid } from '../src/art/pixelGrid.ts'
 import { THEMES, type ThemeId } from '../src/themes/themes.ts'
@@ -45,8 +45,7 @@ out('logo.svg', logo('petroleo'))
 /** Cada baralho em leque reto: verso, rei, dama, valete e ás, um de cada naipe. */
 function deckStrip(deck: DeckId, theme: ThemeId): PixelGrid {
   const { back } = THEMES[theme]
-  const backs: Record<DeckId, () => PixelGrid> = { claro: () => drawBack(back), escuro: () => drawDarkBack(back), neon: () => drawNeonBack(back), gatos: () => drawCatBack(back) }
-  const cards = [backs[deck](), drawFace('spades', 13, false, deck), drawFace('hearts', 12, false, deck), drawFace('clubs', 11, false, deck), drawFace('diamonds', 1, false, deck)]
+  const cards = [drawDeckBack(deck, back), drawFace('spades', 13, false, deck), drawFace('hearts', 12, false, deck), drawFace('clubs', 11, false, deck), drawFace('diamonds', 1, false, deck)]
   const gap = 4
   const g = new PixelGrid(cards.length * (51 + gap) - gap, 71)
   cards.forEach((card, n) => {
@@ -54,5 +53,5 @@ function deckStrip(deck: DeckId, theme: ThemeId): PixelGrid {
   })
   return g
 }
-const THEME_OF: Record<DeckId, ThemeId> = { claro: 'petroleo', escuro: 'rubi', neon: 'ametista', gatos: 'petroleo' }
+const THEME_OF: Record<DeckId, ThemeId> = { claro: 'petroleo', escuro: 'rubi', neon: 'ametista', gatos: 'petroleo', abissal: 'petroleo', celeste: 'arcano', floresta: 'fosforo', relogio: 'rubi' }
 for (const deck of Object.keys(DECKS) as DeckId[]) out(`baralho-${deck}.png`, encodePng(deckStrip(deck, THEME_OF[deck]), 3))

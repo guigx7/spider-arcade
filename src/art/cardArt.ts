@@ -6,25 +6,21 @@ import { bigSuit, PIPS, RANK_GLYPHS } from './glyphs.ts'
 import { mix } from './logo.ts'
 import { neonBack, neonCourt, neonPip, neonSuit, neonUnder } from './neon.ts'
 import { drawWeb, PixelGrid } from './pixelGrid.ts'
+import type { BackColors, DeckArt, DeckSkin } from './deckArt.ts'
+import { ABISSAL } from './abissal.ts'
+import { CELESTE } from './celeste.ts'
+import { FLORESTA } from './floresta.ts'
+import { RELOGIO } from './relogio.ts'
+export type { BackColors } from './deckArt.ts'
 
 export const CARD_W = 51
 export const CARD_H = 71
 const CORNERS = [3, 2, 1]
 
-interface Ink { readonly body: string; readonly light: string; readonly dark: string }
+export type DeckId = 'claro' | 'escuro' | 'neon' | 'gatos' | 'abissal' | 'celeste' | 'floresta' | 'relogio'
 
-export type DeckId = 'claro' | 'escuro' | 'neon' | 'gatos'
-
-interface DeckSkin {
-  readonly name: string
-  readonly face: string
-  readonly edge: string
-  readonly shade: string
-  readonly web: string
-  readonly panel: string
-  readonly dots: string
-  readonly ink: Readonly<Record<Suit, Ink>>
-}
+/** Baralhos temáticos, cada um num módulo próprio. */
+export const DECK_ART: Partial<Record<DeckId, DeckArt>> = { abissal: ABISSAL, celeste: CELESTE, floresta: FLORESTA, relogio: RELOGIO }
 
 /**
  * No claro, copas e ouros são vermelhos e espadas e paus escuros. No sombrio, cada
@@ -68,9 +64,9 @@ export const DECKS: Record<DeckId, DeckSkin> = {
       diamonds: { body: '#b4510e', light: '#ee9150', dark: '#7f3706' },
     },
   },
+  abissal: ABISSAL.skin, celeste: CELESTE.skin, floresta: FLORESTA.skin, relogio: RELOGIO.skin,
 }
 
-export interface BackColors { readonly base: string; readonly deep: string; readonly line: string; readonly edge: string }
 
 function cardBase(face: string, edge: string, shade: string): PixelGrid {
   const g = new PixelGrid(CARD_W, CARD_H)
@@ -100,7 +96,43 @@ const LAYOUT: Partial<Record<Rank, readonly (readonly [number, number])[]>> = {
   10: [[0, 0], [2, 0], [1, 1 / 6], [0, 1 / 3], [2, 1 / 3], [0, 2 / 3], [2, 2 / 3], [1, 5 / 6], [0, 1], [2, 1]],
 }
 
+/** Face de um baralho temático: o módulo desenha tudo, menos o índice. */
+function drawArtFace(art: DeckArt, suit: Suit, rank: Rank, compact: boolean): PixelGrid {
+  const ink = art.skin.ink[suit]
+  const paper = art.paper?.(suit) ?? art.skin
+  const g = cardBase(paper.face, paper.edge, paper.shade)
+  art.under?.(g, suit, rank, compact)
+  if (compact) {
+    const wide = (rows: readonly string[]) => rows.flatMap((row) => { const w = [...row].map((c) => c + c).join(''); return [w, w] })
+    g.stamp(wide(RANK_GLYPHS[rank]), 4, 4, { '#': ink.body })
+    g.stamp(wide(PIPS[suit]), CARD_W - 18, 6, { '#': ink.body })
+    art.suit(g, suit, 31, 10, 31, ink)
+    return g
+  }
+  const glyph = RANK_GLYPHS[rank]
+  const pipX = 4 + (glyph[0]?.length ?? 7) + 2
+  for (const flip of [false, true]) {
+    g.stamp(glyph, 4, 4, { '#': ink.body }, flip)
+    g.stamp(PIPS[suit], pipX, 5, { '#': ink.body }, flip)
+  }
+  if (rank >= 11) {
+    const x = (CARD_W - COURT_W) / 2, y = (CARD_H - COURT_H) / 2
+    art.court(g, suit, rank, x, y, COURT_W, COURT_H)
+    g.frame(x - 1, y - 1, COURT_W + 2, COURT_H + 2, ink.body)
+    return g
+  }
+  if (rank === 1) {
+    art.ace?.(g, suit, ink)
+    art.suit(g, suit, 29, 11, 21, ink)
+    return g
+  }
+  for (const [column, height] of LAYOUT[rank] ?? []) art.pip(g, suit, [10, 22, 34][column] as number, Math.round(16 + height * 32), ink)
+  return g
+}
+
 export function drawFace(suit: Suit, rank: Rank, compact = false, deck: DeckId = 'claro'): PixelGrid {
+  const art = DECK_ART[deck]
+  if (art) return drawArtFace(art, suit, rank, compact)
   const skin = DECKS[deck]
   const ink = skin.ink[suit]
   const paper = deck === 'gatos' ? CAT_PAPER[suit] : skin
@@ -294,4 +326,14 @@ export function drawCatBack(colors: BackColors): PixelGrid {
   const g = cardBase(base, colors.edge, colors.deep)
   catBack(g, { ...colors, base })
   return g
+}
+
+/** Verso de qualquer baralho, nas cores do tema da mesa. */
+export function drawDeckBack(deck: DeckId, colors: BackColors, motif: BackMotif = 'web'): PixelGrid {
+  const art = DECK_ART[deck]
+  if (art) return art.back(colors, cardBase)
+  if (deck === 'escuro') return drawDarkBack(colors)
+  if (deck === 'neon') return drawNeonBack(colors)
+  if (deck === 'gatos') return drawCatBack(colors)
+  return drawBack(colors, motif)
 }

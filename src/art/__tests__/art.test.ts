@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RANKS, SUITS_BY_COUNT } from '../../game/constants'
-import { CARD_H, CARD_W, DECKS, drawBack, drawCatBack, drawDarkBack, drawNeonBack, drawFace, type DeckId } from '../cardArt'
+import { CARD_H, CARD_W, DECKS, drawDeckBack, drawFace, type DeckId } from '../cardArt'
 import { CAT_COURTS } from '../cats'
 import { HORROR_COURTS } from '../horror'
 import { COURT_H, COURT_W } from '../courts'
@@ -34,7 +34,10 @@ describe('baralhos', () => {
   })
   it('os versos têm o tamanho da carta', () => {
     const colors = { base: '#4a3a78', deep: '#37295e', line: '#9d86d6', edge: '#d9ccf5' }
-    for (const g of [drawBack(colors), drawDarkBack(colors), drawNeonBack(colors), drawCatBack(colors)]) expect([g.w, g.h]).toEqual([CARD_W, CARD_H])
+    for (const deck of Object.keys(DECKS) as DeckId[]) {
+      const g = drawDeckBack(deck, colors)
+      expect([deck, g.w, g.h]).toEqual([deck, CARD_W, CARD_H])
+    }
   })
 })
 

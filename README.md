@@ -50,6 +50,10 @@ Petróleo e Fósforo completam a lista. O fundo é animado, e o verso das cartas
 | **Sombrio**<br>Caveiras, sangue e foice | <img src="docs/baralho-escuro.png" width="560" alt="Cartas do baralho Sombrio"> |
 | **Neon**<br>Robôs em tubo de luz | <img src="docs/baralho-neon.png" width="560" alt="Cartas do baralho Neon"> |
 | **Gatos**<br>Realeza felina em tom pastel | <img src="docs/baralho-gatos.png" width="560" alt="Cartas do baralho Gatos"> |
+| **Abissal**<br>Polvo, água-viva e cavalo-marinho no fundo do mar | <img src="docs/baralho-abissal.png" width="560" alt="Cartas do baralho Abissal"> |
+| **Celeste**<br>Sol, Lua e cometa em ouro | <img src="docs/baralho-celeste.png" width="560" alt="Cartas do baralho Celeste"> |
+| **Floresta**<br>Cervo, fada-cogumelo e raposa | <img src="docs/baralho-floresta.png" width="560" alt="Cartas do baralho Floresta"> |
+| **Relojoaria**<br>Autômatos de corda em latão | <img src="docs/baralho-relogio.png" width="560" alt="Cartas do baralho Relojoaria"> |
 
 Toda a arte é original e desenhada por código, pixel a pixel. Os efeitos sonoros e a música são sintetizados na hora.
 

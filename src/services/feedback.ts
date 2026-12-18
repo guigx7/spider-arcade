@@ -6,7 +6,11 @@ import type { ArcadeEvent } from '../modes/arcade/types.ts'
 import { useGame } from '../store/gameStore.ts'
 import { snapshotOf } from '../store/session.ts'
 import { useSettings } from '../store/settingsStore.ts'
-import { useTally } from '../store/tallyStore.ts'
+import { tallyLength, useTally } from '../store/tallyStore.ts'
+import { useBanner } from '../store/bannerStore.ts'
+import { kick } from '../animation/energy.ts'
+import { formatMult } from '../utils/format.ts'
+import { multiplier } from '../modes/arcade/mode.ts'
 import { useUi } from '../store/uiStore.ts'
 import { THEMES } from '../themes/themes.ts'
 import { play } from './audio.ts'
@@ -15,6 +19,8 @@ import { listen } from './bus.ts'
 /** Liga a linha do tempo a som, partículas e textos flutuantes. */
 
 let pending: ReturnType<typeof setTimeout>[] = []
+/** Até quando uma conta de sequência ocupa a tela. */
+let tallyUntil = 0
 const later = (ms: number, fn: () => void) => { pending.push(setTimeout(fn, ms)) }
 
 const color = (name: string) => THEMES[useSettings.getState().theme].css[name] as string
@@ -33,6 +39,7 @@ function perform(event: ArcadeEvent, comboLevel: number): void {
   switch (event.type) {
     case 'move': {
       play('move')
+      kick(0.2)
       const p = columnPoint(event.to)
       burst({ ...p, count: 6, colors: [color('--table-line'), '#f2e9ce'], speed: 110, size: 5, life: 0.35, gravity: 200 })
       break
@@ -40,9 +47,18 @@ function perform(event: ArcadeEvent, comboLevel: number): void {
     case 'deal':
       event.cardIds.forEach((_, i) => { later(i * DUR.dealStep * currentPace().scale, () => { play('dealCard', i) }) })
       break
-    case 'flip': play('flip'); break
+    case 'flip': play('flip'); kick(0.3); break
     case 'complete': {
       play('run')
+      kick(2.2)
+      {
+        const session = useGame.getState().session
+        // No Arcade a conta da sequência é o grande momento; nos outros modos, a faixa.
+        if (session && session.kind !== 'arcade') {
+          const done = snapshotOf(session).table.completed.length
+          later(260 * currentPace().scale, () => { useBanner.getState().show('Sequência!', 'primary', `${done} de 8`) })
+        }
+      }
       const p = columnPoint(event.column)
       const colors = [color('--reward'), color('--primary'), '#fff6dc', color('--selected')]
       const pace = currentPace().scale
@@ -81,6 +97,7 @@ function perform(event: ArcadeEvent, comboLevel: number): void {
     case 'combo': comboFx(event); break
     case 'power':
       play('power')
+      kick(1.5)
       { const p = event.column === undefined ? { x: innerWidth / 2, y: innerHeight * 0.4 } : columnPoint(event.column); webRing(p.x, p.y, color('--selected'), 240, 0.65) }
       burst({ ...(event.column === undefined ? { x: innerWidth / 2, y: innerHeight * 0.4 } : columnPoint(event.column)), count: 34, colors: [color('--selected'), '#ffffff', color('--primary')], speed: 340, gravity: 0 })
       break
@@ -120,7 +137,12 @@ function comboFx(event: Extract<ArcadeEvent, { type: 'combo' }>): void {
       jolt()
       webRing(p.x, p.y, color('--reward'), 260, 0.8)
       burst({ ...p, count: 40, colors: fire, speed: 460, size: 10, life: 0.9, gravity: 420 })
-      floatText(p.x, p.y, `Combo ${event.value}!`, color('--reward'), Math.min(76, 44 + event.value * 1.6))
+      kick(1.6)
+      const session = useGame.getState().session
+      // Se a conta de uma sequência está na tela, a faixa daria briga: vai o texto flutuante.
+      // A faixa fica para as dezenas; as outras marcas e as que coincidem com uma conta vão como texto.
+      if (useTally.getState().shown || performance.now() < tallyUntil || event.value % 10 !== 0 || session?.kind !== 'arcade') floatText(p.x, p.y, `Combo ${event.value}!`, color('--reward'), Math.min(76, 44 + event.value * 1.6))
+      else useBanner.getState().show(`Combo ${event.value}!`, event.value >= 15 ? 'danger' : 'reward', `mult ${formatMult(multiplier(session.config, event.value))}`)
     })
   }
 }
@@ -128,6 +150,10 @@ function comboFx(event: Extract<ArcadeEvent, { type: 'combo' }>): void {
 /** Fogos curtos; a tela de resultado já pode ser usada durante eles. */
 function celebrate(): void {
   play('win')
+  kick(4)
+  const session = useGame.getState().session
+  const boss = session?.kind === 'arcade' && session.config.boss !== null
+  useBanner.getState().show(session?.kind === 'arcade' ? (boss ? 'Chefe derrotado!' : 'Rodada vencida!') : 'Vitória!', 'reward', session?.kind === 'arcade' ? 'Meta batida' : undefined, true)
   const colors = [color('--reward'), color('--primary'), color('--selected'), color('--danger'), '#fff6dc']
   for (let i = 0; i < 9; i++) {
     later(i * 170, () => {
@@ -140,9 +166,12 @@ function schedule(fx: readonly FxCue[]): void {
   let combo = 0
   let gains = 0
   let tally: Extract<ArcadeEvent, { type: 'tally' }> | null = null
+  let counted = 0
   for (const { at, event } of fx) {
     if (event.type === 'combo') combo = event.value
-    if (event.type === 'tally') tally = event
+    if (event.type === 'tally') { tally = event; counted = at + tallyLength(event.steps.length); tallyUntil = performance.now() + counted }
+    // A festa da vitória espera a conta da sequência acabar.
+    if (event.type === 'win') { later(Math.max(at, counted), () => { perform(event, combo) }); continue }
     // O total da sequência sobe quando a conta termina, não junto com os outros ganhos.
     if (event.type === 'score' && tally && event.delta === tally.total && event.column === tally.column) {
       // A própria conta mostra o total e o leva ao placar.
@@ -174,7 +203,7 @@ export function startFeedback(): () => void {
       case 'select': play('select'); break
       case 'hint': play('hint'); break
       case 'skip': play('reward'); useUi.getState().notify(`Etiqueta ${TAGS[signal.tag].name}: ${TAGS[signal.tag].text}`, 'reward'); break
-      case 'round-lost': later(350, () => { play('defeat') }); break
+      case 'round-lost': later(350, () => { play('defeat'); useBanner.getState().show('Sem movimentos', 'danger', 'Fim da corrida', true) }); break
     }
   })
   return () => {
