@@ -1,31 +1,46 @@
 import { createRng, pickOne, shuffled, type Rng } from '../../game/rng.ts'
 import {
-  COINS, DIFFICULTIES, MODIFIERS, PERK_IDS, PERK_SLOTS, PERKS, POWER_IDS, POWER_PRICE, PRICES, REROLL_PRICE, ROUNDS, TOTAL_ROUNDS, type RoundSpec,
+  BOSS_IDS, BOSS_ROUNDS, BOSS_TARGET, COINS, DIFFICULTIES, MAX_STAKE, MODIFIERS, TAG_IDS, PERK_IDS, PERK_SLOTS, PERKS, POWER_IDS, POWER_PRICE, PRICES, REROLL_PRICE, ROUNDS, TOTAL_ROUNDS, type RoundSpec,
 } from './catalog.ts'
 import { objectiveProgress, powerSlots } from './mode.ts'
 import type {
-  ArcadeDifficulty, ArcadeRoundConfig, ArcadeRun, ArcadeSnapshot, Earnings, ModifierId, Objective, PerkId, Rarity, Shop, ShopItem,
+  ArcadeDifficulty, ArcadeRoundConfig, ArcadeRun, BossId, TagId, ArcadeSnapshot, Earnings, ModifierId, Objective, PerkId, Rarity, Shop, ShopItem,
 } from './types.ts'
 
 /** Progressão entre rodadas. Tudo deriva da seed da corrida, então uma corrida é reproduzível. */
 
-export function startRun(seed: string, difficulty: ArcadeDifficulty = 'normal'): ArcadeRun {
+export function startRun(seed: string, difficulty: ArcadeDifficulty = 'normal', stake = 0): ArcadeRun {
   const rules = DIFFICULTIES[difficulty]
+  const level = difficulty === 'hard' ? Math.max(0, Math.min(MAX_STAKE, stake)) : 0
   const rng = createRng(`${seed}:starter`)
-  const powers = shuffled(POWER_IDS, rng).slice(0, rules.starterPowers)
+  const poor = level >= 2
+  const powers = poor ? [] : shuffled(POWER_IDS, rng).slice(0, rules.starterPowers)
   return {
-    seed, difficulty, round: 1, perks: [], powers, coins: rules.coins,
-    totalScore: 0, bestCombo: 0, runsCompleted: 0, phase: 'playing', shop: null, earnings: null,
+    seed, difficulty, stake: level, tags: [], round: 1, perks: [], powers, coins: poor ? 0 : rules.coins,
+    totalScore: 0, bestCombo: 0, runsCompleted: 0, phase: 'choose', shop: null, earnings: null,
   }
 }
 
-/** Meta e movimentos de uma rodada na dificuldade escolhida. */
-export function roundSpec(round: number, difficulty: ArcadeDifficulty): RoundSpec {
+export const isBossRound = (round: number): boolean => BOSS_ROUNDS.includes(round)
+
+/** Meta e movimentos de uma rodada na dificuldade e aposta escolhidas. */
+export function roundSpec(round: number, difficulty: ArcadeDifficulty, stake = 0): RoundSpec {
   const spec = ROUNDS[round - 1]
   if (!spec) throw new Error(`Rodada inexistente: ${round}`)
   const rules = DIFFICULTIES[difficulty]
-  return { suits: spec.suits, target: Math.round((spec.target * rules.target) / 100) * 100, moveLimit: spec.moveLimit + rules.moves }
+  const boss = isBossRound(round) ? BOSS_TARGET * (stake >= 5 ? 1.25 : 1) : 1
+  const factor = rules.target * boss * (stake >= 1 ? 1.1 : 1)
+  return { suits: spec.suits, target: Math.round((spec.target * factor) / 100) * 100, moveLimit: spec.moveLimit + rules.moves - (stake >= 4 ? 10 : 0) }
 }
+
+/** Chefe da rodada, se for rodada de chefe: três diferentes por corrida. */
+export function bossFor(seed: string, round: number): BossId | null {
+  const index = BOSS_ROUNDS.indexOf(round)
+  return index < 0 ? null : (shuffled(BOSS_IDS, createRng(`${seed}:bosses`))[index] as BossId)
+}
+
+/** Etiqueta oferecida por pular a rodada. */
+export const tagFor = (run: Pick<ArcadeRun, 'seed' | 'round'>): TagId => pickOne(TAG_IDS, createRng(`${run.seed}:tag:${run.round}`))
 
 function pickObjective(seed: string, round: number): Objective {
   const rng = createRng(`${seed}:objective:${round}`)
@@ -50,14 +65,17 @@ function pickModifier(seed: string, round: number, early: boolean): ModifierId {
 }
 
 export function roundConfig(run: ArcadeRun): ArcadeRoundConfig {
-  const spec = roundSpec(run.round, run.difficulty)
-  const modifier = pickModifier(run.seed, run.round, DIFFICULTIES[run.difficulty].earlyModifiers)
+  const spec = roundSpec(run.round, run.difficulty, run.stake)
+  const boss = bossFor(run.seed, run.round)
+  const modifier = boss ? 'none' : pickModifier(run.seed, run.round, DIFFICULTIES[run.difficulty].earlyModifiers)
+  const stolen = boss === 'thief' ? (run.perks[0] ?? null) : null
   const objective = pickObjective(run.seed, run.round)
   return {
     ...spec, seed: `${run.seed}:round:${run.round}`, round: run.round, modifier,
     // "Sem poderes" sob Eclipse seria automático.
     objective: modifier === 'eclipse' && objective.id === 'purist' ? { id: 'combo', goal: 7 } : objective,
-    perks: run.perks, powers: run.powers, runsBefore: run.runsCompleted, coins: run.coins,
+    boss, stolen, perks: stolen ? run.perks.slice(1) : run.perks, powers: run.powers, runsBefore: run.runsCompleted, coins: run.coins,
+    moveLimit: boss === 'sandglass' ? Math.round(spec.moveLimit * 0.7) : spec.moveLimit,
   }
 }
 
@@ -72,20 +90,25 @@ function rollRarity(rng: Rng): Rarity {
   return r < 0.6 ? 'common' : r < 0.9 ? 'uncommon' : 'rare'
 }
 
-function stock(run: ArcadeRun, rerolls: number): Shop {
+function stock(run: ArcadeRun, rerolls: number, tags: readonly TagId[] = []): Shop {
   const rng = createRng(`${run.seed}:shop:${run.round}:${rerolls}`)
   const markup = DIFFICULTIES[run.difficulty].markup
   const free = PERK_IDS.filter((id) => !run.perks.includes(id))
   const perks: PerkId[] = []
-  for (let i = 0; i < 3 && perks.length < free.length; i++) {
-    const rarity = rollRarity(rng)
+  const count = run.stake >= 3 ? 2 : 3
+  for (let i = 0; i < count && perks.length < free.length; i++) {
+    const rarity = i === 0 && tags.includes('rare') ? 'rare' : rollRarity(rng)
     const left = free.filter((id) => !perks.includes(id))
     const same = left.filter((id) => PERKS[id].rarity === rarity)
     perks.push(pickOne(same.length > 0 ? same : left, rng))
   }
+  const sale = (price: number) => (tags.includes('sale') ? Math.max(1, Math.floor(price / 2)) : price)
   const items: ShopItem[] = [
-    ...perks.map((id): ShopItem => ({ kind: 'perk', id, price: PRICES[PERKS[id].rarity] + markup, sold: false })),
-    ...[0, 1].map((): ShopItem => ({ kind: 'power', id: pickOne(POWER_IDS, rng), price: POWER_PRICE + markup, sold: false })),
+    ...perks.map((id, i): ShopItem => ({
+      kind: 'perk', id, sold: false,
+      price: i === 0 && tags.includes('gift') ? 0 : sale(PRICES[PERKS[id].rarity] + markup),
+    })),
+    ...[0, 1].map((): ShopItem => ({ kind: 'power', id: pickOne(POWER_IDS, rng), price: sale(POWER_PRICE + markup), sold: false })),
   ]
   return { items, rerolls }
 }
@@ -114,7 +137,7 @@ export function finishRound(run: ArcadeRun, config: ArcadeRoundConfig, final: Ar
   if (run.round >= TOTAL_ROUNDS) return { ...next, phase: 'cleared' }
   const earnings = earningsFor(run, config, final)
   const paid = { ...next, coins: run.coins + earned(earnings) }
-  return { ...paid, phase: 'shop', earnings, shop: stock(paid, 0) }
+  return { ...paid, phase: 'shop', earnings, tags: [], shop: stock(paid, 0, run.tags) }
 }
 
 export type ShopRefusal = 'coins' | 'full' | 'sold'
@@ -162,5 +185,24 @@ export function reroll(run: ArcadeRun): ArcadeRun {
 
 export function leaveShop(run: ArcadeRun): ArcadeRun {
   if (run.phase !== 'shop') return run
-  return { ...run, phase: 'playing', shop: null, earnings: null, round: run.round + 1 }
+  return { ...run, phase: 'choose', shop: null, earnings: null, round: run.round + 1 }
+}
+
+/** Joga a rodada mostrada na escolha. */
+export const beginRound = (run: ArcadeRun): ArcadeRun => (run.phase === 'choose' ? { ...run, phase: 'playing' } : run)
+
+export const canSkip = (run: ArcadeRun): boolean => run.phase === 'choose' && !isBossRound(run.round) && run.round < TOTAL_ROUNDS
+
+/** Pula a rodada (e a loja depois dela) em troca de uma etiqueta. */
+export function skipRound(run: ArcadeRun): ArcadeRun {
+  if (!canSkip(run)) return run
+  const tag = tagFor(run)
+  const next: ArcadeRun = { ...run, round: run.round + 1 }
+  if (tag === 'purse') return { ...next, coins: run.coins + 6 }
+  if (tag === 'arsenal') {
+    const rng = createRng(`${run.seed}:arsenal:${run.round}`)
+    const room = Math.max(0, powerSlots(run.perks) - run.powers.length)
+    return { ...next, powers: [...run.powers, ...shuffled(POWER_IDS, rng).slice(0, Math.min(2, room))] }
+  }
+  return { ...next, tags: [...run.tags, tag] }
 }

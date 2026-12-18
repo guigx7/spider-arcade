@@ -1,4 +1,4 @@
-import { TOTAL_ROUNDS } from '../../modes/arcade/catalog'
+import { DIFFICULTIES, STAKES, TOTAL_ROUNDS } from '../../modes/arcade/catalog'
 import { useGame, type Outcome } from '../../store/gameStore'
 import type { Session } from '../../store/session'
 import { useUi } from '../../store/uiStore'
@@ -72,7 +72,7 @@ function Victory({ session, outcome, onQuit }: { session: Session; outcome: Extr
 }
 
 function RunEnd({ outcome, onQuit }: { outcome: Extract<Outcome, { kind: 'arcade' }>; onQuit: () => void }) {
-  const { run, best, previousBest } = outcome
+  const { run, best, previousBest, unlocked } = outcome
   const navigate = useUi((s) => s.navigate)
   const cleared = run.phase === 'cleared'
   return (
@@ -83,13 +83,14 @@ function RunEnd({ outcome, onQuit }: { outcome: Extract<Outcome, { kind: 'arcade
         {best ? 'Sua melhor corrida' : `Sua melhor corrida tem ${formatNumber(previousBest)} pontos`}
       </p>
       <dl className="facts">
-        <div><dt>Rodada</dt><dd>{run.round}/{TOTAL_ROUNDS}</dd></div>
+        <div><dt>{DIFFICULTIES[run.difficulty].name}{run.stake > 0 ? `, aposta ${run.stake}` : ''}</dt><dd>{run.round}/{TOTAL_ROUNDS}</dd></div>
         <div><dt>Maior combo</dt><dd>{run.bestCombo}</dd></div>
         <div><dt>Sequências</dt><dd>{run.runsCompleted}</dd></div>
       </dl>
+      {unlocked && <p className="unlock"><PixelIcon name="lock" />Aposta {unlocked} liberada no Difícil: {STAKES[unlocked - 1]?.toLowerCase()}</p>}
       {!cleared && <p className="note">Os movimentos acabaram antes da meta.</p>}
       <div className="stack">
-        <Button tone="primary" size="lg" data-autofocus onClick={() => { navigate('game', () => { useGame.getState().startArcade(undefined, run.difficulty) }) }}>Nova corrida</Button>
+        <Button tone="primary" size="lg" data-autofocus onClick={() => { navigate('game', () => { useGame.getState().startArcade(undefined, run.difficulty, run.stake) }) }}>Nova corrida</Button>
         <Button onClick={onQuit}>Menu</Button>
       </div>
     </Dialog>

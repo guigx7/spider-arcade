@@ -1,4 +1,4 @@
-import type { ArcadeDifficulty, ModifierId, Objective, PerkId, PowerId, Rarity } from './types.ts'
+import type { ArcadeDifficulty, BossId, ModifierId, TagId, Objective, PerkId, PowerId, Rarity } from './types.ts'
 
 /** Conteúdo do modo Arcade: nomes, descrições e números de balanceamento. */
 
@@ -47,6 +47,39 @@ export const DIFFICULTIES: Record<ArcadeDifficulty, DifficultyInfo> = {
   },
 }
 export const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as ArcadeDifficulty[]
+
+/** Rodadas de chefe: não podem ser puladas. */
+export const BOSS_ROUNDS: readonly number[] = [3, 6, 8]
+export const BOSS_TARGET = 1.1
+
+export const BOSSES: Record<BossId, { readonly name: string; readonly text: string }> = {
+  weaver: { name: 'A Tecelã', text: 'Distribuir custa 5 movimentos e apaga o combo.' },
+  moth: { name: 'A Mariposa', text: 'Cada carta revelada custa 1 movimento.' },
+  thief: { name: 'O Ladrão de Seda', text: 'O primeiro talento da sua fileira fica desligado.' },
+  widow: { name: 'A Viúva', text: 'Jogada sem efeito custa 3 movimentos a mais.' },
+  sandglass: { name: 'A Clepsidra', text: '30% menos movimentos, mas sequências devolvem o dobro.' },
+  cocoon: { name: 'O Casulo', text: 'Sem poderes e sem desfazer.' },
+}
+export const BOSS_IDS = Object.keys(BOSSES) as BossId[]
+
+export const TAGS: Record<TagId, { readonly name: string; readonly text: string }> = {
+  purse: { name: 'Bolsa', text: '+6 moedas na hora.' },
+  arsenal: { name: 'Arsenal', text: 'Dois poderes na hora, se couberem.' },
+  gift: { name: 'Presente', text: 'Um talento grátis na próxima loja.' },
+  sale: { name: 'Liquidação', text: 'Tudo pela metade do preço na próxima loja.' },
+  rare: { name: 'Raridade', text: 'A próxima loja traz um talento raro.' },
+}
+export const TAG_IDS = Object.keys(TAGS) as TagId[]
+
+/** Apostas do Difícil: cada nível soma a regra dele às anteriores. */
+export const STAKES: readonly string[] = [
+  'Metas 10% maiores.',
+  'A corrida começa sem moedas e sem poder.',
+  'A loja vende um talento a menos.',
+  '10 movimentos a menos por rodada.',
+  'Chefes com meta 25% maior.',
+]
+export const MAX_STAKE = STAKES.length
 
 export const COINS = { round: 4, perMoves: 5, movesCap: 5, interestPer: 5, objective: 3 } as const
 export const RARITY_NAME: Record<Rarity, string> = { common: 'Comum', uncommon: 'Incomum', rare: 'Raro' }

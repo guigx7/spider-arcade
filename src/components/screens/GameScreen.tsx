@@ -4,7 +4,7 @@ import { useGameKeys } from '../../hooks/useGameKeys'
 import { isStuck } from '../../game/hints'
 import { canRedo, canUndo } from '../../game/history'
 import { validateDeal } from '../../game/rules'
-import { COINS, MODIFIERS, objectiveText, PERK_SLOTS, PERKS, POWERS, TOTAL_ROUNDS } from '../../modes/arcade/catalog'
+import { BOSSES, COINS, MODIFIERS, objectiveText, PERK_SLOTS, PERKS, POWERS, TOTAL_ROUNDS } from '../../modes/arcade/catalog'
 import { multiplier, objectiveProgress, powerSlots, undoLimit } from '../../modes/arcade/mode'
 import { started, useGame } from '../../store/gameStore'
 import { castPower, deal, hint, redoMove, undoMove } from '../../store/interactions'
@@ -20,6 +20,7 @@ import { Dialog } from '../ui/Dialog'
 import { LogoLine } from '../ui/Logo'
 import { HelpPanel } from './HelpPanel'
 import { OutcomeDialog } from './OutcomeDialog'
+import { RoundIntro } from './RoundIntro'
 import { PowersPanel } from './PowersPanel'
 import { SettingsPanel } from './SettingsPanel'
 import { PixelIcon } from '../ui/PixelIcon'
@@ -33,6 +34,7 @@ export function GameScreen() {
   const id = session?.id
   const [revealed, setRevealed] = useState<string | null>(null)
   const showOutcome = outcome !== null && revealed === id
+  const choosing = session?.kind === 'arcade' && session.run.phase === 'choose' && outcome === null
 
   // O resultado espera a última carta pousar.
   useEffect(() => {
@@ -59,17 +61,17 @@ export function GameScreen() {
     if (!now) return
     const restart = () => { navigate('game', () => { useGame.getState().restart() }) }
     if (!started(now)) restart()
-    else if (now.kind === 'arcade') ask({ title: 'Começar outra corrida?', text: `Você volta à rodada 1 e perde a corrida atual, na rodada ${now.run.round}.`, yes: 'Começar outra', onYes: () => { navigate('game', () => { useGame.getState().giveUpRun(); useGame.getState().startArcade(undefined, now.run.difficulty) }) } })
+    else if (now.kind === 'arcade') ask({ title: 'Começar outra corrida?', text: `Você volta à rodada 1 e perde a corrida atual, na rodada ${now.run.round}.`, yes: 'Começar outra', onYes: () => { navigate('game', () => { useGame.getState().giveUpRun(); useGame.getState().startArcade(undefined, now.run.difficulty, now.run.stake) }) } })
     else ask({ title: 'Recomeçar a partida?', text: 'As mesmas cartas voltam à posição inicial. O andamento atual será perdido.', yes: 'Recomeçar', onYes: restart })
   }, [ask, navigate])
 
   const quit = () => { navigate('menu', () => { useGame.getState().leave() }) }
-  useGameKeys(!paused && outcome === null && curtain === 'idle', askRestart)
+  useGameKeys(!paused && !choosing && outcome === null && curtain === 'idle', askRestart)
 
   if (!session) return null
   return (
     <>
-      <main className="game" data-mode={session.kind} inert={paused || showOutcome}>
+      <main className="game" data-mode={session.kind} inert={paused || showOutcome || choosing}>
         <Hud session={session} onPause={() => { openOverlay('pause') }} />
         {session.kind === 'arcade' && <ArcadeBar session={session} />}
         <Board key={session.id} session={session} />
@@ -113,6 +115,7 @@ export function GameScreen() {
             <div className="actions"><Button tone="primary" data-autofocus onClick={() => { openOverlay(null) }}>Voltar ao jogo</Button></div>
           </Dialog>
         )}
+        {choosing && session.kind === 'arcade' && overlay === null && !confirm && <RoundIntro key={`intro-${session.run.round}`} session={session} onQuit={quit} />}
         {showOutcome && !confirm && <OutcomeDialog key={`outcome-${outcome.kind === 'arcade' ? outcome.run.phase : ''}`} session={session} outcome={outcome} onQuit={quit} />}
       </AnimatePresence>
     </>
@@ -198,15 +201,24 @@ function ArcadeBar({ session }: { session: ArcadeSession }) {
   const state = arcadeSnapshotOf(session)
   const { config } = session
   const modifier = MODIFIERS[config.modifier]
+  const boss = config.boss ? BOSSES[config.boss] : null
   const goal = objectiveProgress(config, state)
   const { powers, wild, spark } = state.arcade
   const slots = powerSlots(session.run.perks)
   return (
     <section className="arcade-bar" aria-label="Rodada do Arcade">
       <p className="chip chip-round">Rodada {config.round}<small>/{TOTAL_ROUNDS}</small></p>
-      <button type="button" className="chip" data-tone={modifier.tone} onClick={() => { notify(modifier.text) }} title={modifier.text}>
-        <b>{modifier.name}</b><span>{modifier.text}</span>
-      </button>
+      {boss
+        ? (
+          <button type="button" className="chip chip-boss" data-tone="bad" onClick={() => { notify(`${boss.name}: ${boss.text}`) }} title={boss.text}>
+            <b><PixelIcon name="skull" />{boss.name}</b><span>{boss.text}</span>
+          </button>
+        )
+        : (
+          <button type="button" className="chip" data-tone={modifier.tone} onClick={() => { notify(modifier.text) }} title={modifier.text}>
+            <b>{modifier.name}</b><span>{modifier.text}</span>
+          </button>
+        )}
       <button
         type="button"
         className="chip chip-goal"
@@ -263,7 +275,7 @@ function ArcadeBar({ session }: { session: ArcadeSession }) {
 function StuckBanner({ session, onRestart }: { session: Session; onRestart: () => void }) {
   const { table } = snapshotOf(session)
   if (session.status !== 'playing' || !isStuck(table)) return null
-  const undosLeft = session.kind !== 'arcade' || session.undos < undoLimit(session.run)
+  const undosLeft = session.kind !== 'arcade' || session.undos < undoLimit(session.run, session.config.boss)
   return (
     <div className="stuck" role="alert">
       <p>Não há mais jogadas nesta mesa.</p>
@@ -275,7 +287,7 @@ function StuckBanner({ session, onRestart }: { session: Session; onRestart: () =
 
 function Controls({ session, onOptions }: { session: Session; onOptions: () => void }) {
   const { table } = snapshotOf(session)
-  const left = session.kind === 'arcade' ? undoLimit(session.run) - session.undos : null
+  const left = session.kind === 'arcade' ? undoLimit(session.run, session.config.boss) - session.undos : null
   const dealError = validateDeal(table)
   return (
     <nav className="controls" aria-label="Ações da partida">

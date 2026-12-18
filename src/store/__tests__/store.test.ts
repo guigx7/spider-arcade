@@ -13,6 +13,7 @@ const table = () => {
   return snapshotOf(session).table
 }
 function playSome(n: number): void {
+  game().beginRound()
   const bot = createBot()
   for (let i = 0; i < n; i++) {
     const action = bot(table())
@@ -123,6 +124,19 @@ describe('arcade na store', () => {
     game().giveUpRun()
     expect(useStats.getState().arcadeBy.hard.played).toBe(1)
     expect(useStats.getState().arcadeBy.normal.played).toBe(0)
+  })
+
+  it('pular rodada troca a mesa e não pula chefe', () => {
+    game().startArcade('SKIP')
+    game().skipRound()
+    let s = game().session
+    expect(s?.kind === 'arcade' && [s.run.round, s.run.phase]).toEqual([2, 'choose'])
+    expect(game().dispatch({ t: 'deal' })).toBe('finished')
+    game().skipRound()
+    game().skipRound()
+    s = game().session
+    expect(s?.kind === 'arcade' && s.run.round).toBe(3)
+    expect(s?.kind === 'arcade' && s.config.boss).not.toBeNull()
   })
 
   it('desistir registra a corrida', () => {

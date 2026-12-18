@@ -13,6 +13,7 @@ const bridge = {
   async autoplay(steps = 2000, wait = 0): Promise<number> {
     const bot = createBot()
     let n = 0
+    if (useGame.getState().session?.kind === 'arcade') useGame.getState().beginRound()
     for (; n < steps; n++) {
       const { session, dispatch } = useGame.getState()
       if (session?.status !== 'playing') break

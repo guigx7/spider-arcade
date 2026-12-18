@@ -11,16 +11,17 @@ const N = Number(process.argv[2] ?? 300)
 const PERKS = (process.argv[3]?.split(',').filter(Boolean) ?? []) as PerkId[]
 /** Dificuldade: easy, normal ou hard. */
 const LEVEL = (process.argv[4] ?? 'normal') as ArcadeDifficulty
+const STAKE = Number(process.argv[5] ?? 0)
 const q = (xs: number[], p: number) => xs.toSorted((a, b) => a - b)[Math.floor((xs.length - 1) * p)]
 
 ROUNDS.forEach((_, r) => {
-  const spec = roundSpec(r + 1, LEVEL)
+  const spec = roundSpec(r + 1, LEVEL, STAKE)
   const scores: number[] = []
   let wins = 0
   for (let i = 0; i < N; i++) {
     const config: ArcadeRoundConfig = {
       ...spec, target: Infinity, seed: `bal-${r}-${i}`, round: r + 1, modifier: 'none',
-      objective: { id: 'combo', goal: 99 }, perks: PERKS, powers: [], runsBefore: r * 2, coins: 6,
+      objective: { id: 'combo', goal: 99 }, perks: PERKS, powers: [], runsBefore: r * 2, coins: 6, boss: null, stolen: null,
     }
     const bot = createBot()
     let state: ArcadeSnapshot = arcadeMode.init(config)

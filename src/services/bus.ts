@@ -1,4 +1,5 @@
 import type { Timeline } from '../animation/timeline.ts'
+import type { TagId } from '../modes/arcade/types.ts'
 
 /** Canal de mão única do estado para os efeitos: a store não conhece áudio nem partículas. */
 export type Signal =
@@ -7,6 +8,7 @@ export type Signal =
   | { readonly type: 'select' }
   | { readonly type: 'hint' }
   | { readonly type: 'round-lost' }
+  | { readonly type: 'skip'; readonly tag: TagId }
 
 type Listener = (signal: Signal) => void
 const listeners = new Set<Listener>()

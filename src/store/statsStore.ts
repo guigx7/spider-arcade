@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { SuitCount } from '../game/types.ts'
-import { TOTAL_ROUNDS } from '../modes/arcade/catalog.ts'
+import { MAX_STAKE, TOTAL_ROUNDS } from '../modes/arcade/catalog.ts'
 import type { ArcadeDifficulty, ArcadeRun } from '../modes/arcade/types.ts'
 import { isRecord, load, save } from '../services/storage.ts'
 
@@ -40,6 +40,8 @@ export interface StatsData {
   readonly arcade: ArcadeStats
   /** O mesmo, separado por dificuldade. O total acima soma todas. */
   readonly arcadeBy: Record<ArcadeDifficulty, ArcadeStats>
+  /** Maior aposta liberada no Difícil. */
+  readonly stake: number
 }
 
 export interface Records { readonly score: boolean; readonly time: boolean; readonly moves: boolean; readonly previousBest: number | null }
@@ -50,7 +52,7 @@ const EMPTY: DifficultyStats = {
 const EMPTY_ARCADE: ArcadeStats = { played: 0, cleared: 0, bestRound: 0, bestScore: 0, bestCombo: 0 }
 export const emptyStats = (): StatsData => ({
   classic: { 1: EMPTY, 2: EMPTY, 4: EMPTY }, daily: {}, arcade: EMPTY_ARCADE,
-  arcadeBy: { easy: EMPTY_ARCADE, normal: EMPTY_ARCADE, hard: EMPTY_ARCADE },
+  arcadeBy: { easy: EMPTY_ARCADE, normal: EMPTY_ARCADE, hard: EMPTY_ARCADE }, stake: 0,
 })
 
 /** Copia só os campos conhecidos e com o tipo certo. */
@@ -82,6 +84,7 @@ function restore(): StatsData {
       normal: merge(EMPTY_ARCADE, isRecord(raw['arcadeBy']) ? by['normal'] : raw['arcade']),
       hard: merge(EMPTY_ARCADE, by['hard']),
     },
+    stake: typeof raw['stake'] === 'number' && Number.isInteger(raw['stake']) ? Math.max(0, Math.min(MAX_STAKE, raw['stake'])) : 0,
   }
 }
 
@@ -118,7 +121,7 @@ export function betterDaily(a: GameResult, b: GameResult): boolean {
 interface StatsStore extends StatsData {
   recordClassic(suits: SuitCount, result: GameResult): Records
   recordDaily(date: string, suits: SuitCount, result: GameResult): Records
-  recordArcade(run: ArcadeRun): { best: boolean; previousBest: number }
+  recordArcade(run: ArcadeRun): { best: boolean; previousBest: number; unlocked: number | null }
   clear(): void
 }
 
@@ -149,15 +152,17 @@ export const useStats = create<StatsStore>()((set, get) => ({
       bestRound: Math.max(a.bestRound, Math.min(run.round, TOTAL_ROUNDS)),
       bestScore: Math.max(a.bestScore, run.totalScore), bestCombo: Math.max(a.bestCombo, run.bestCombo),
     })
-    const { arcade, arcadeBy } = get()
+    const { arcade, arcadeBy, stake } = get()
     const tier = arcadeBy[run.difficulty]
-    set({ arcade: add(arcade), arcadeBy: { ...arcadeBy, [run.difficulty]: add(tier) } })
-    return { best: run.totalScore > tier.bestScore, previousBest: tier.bestScore }
+    // Vencer o Difícil na maior aposta liberada abre a próxima.
+    const opens = run.phase === 'cleared' && run.difficulty === 'hard' && run.stake === stake && stake < MAX_STAKE
+    set({ arcade: add(arcade), arcadeBy: { ...arcadeBy, [run.difficulty]: add(tier) }, stake: opens ? stake + 1 : stake })
+    return { best: run.totalScore > tier.bestScore, previousBest: tier.bestScore, unlocked: opens ? stake + 1 : null }
   },
   clear: () => { set(emptyStats()) },
 }))
 
-useStats.subscribe(({ classic, daily, arcade, arcadeBy }) => { save('stats', { classic, daily, arcade, arcadeBy }) })
+useStats.subscribe(({ classic, daily, arcade, arcadeBy, stake }) => { save('stats', { classic, daily, arcade, arcadeBy, stake }) })
 
 /** Dias vencidos em sequência até hoje (hoje ainda em aberto não quebra). */
 export function dailyStreak(daily: StatsData['daily'], today: Date, keyOf: (d: Date) => string): number {

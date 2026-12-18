@@ -7,6 +7,11 @@ export type PerkId =
   | 'rewinder' | 'hotStart' | 'forager' | 'kingsWeb' | 'highCeiling'
   | 'heavyBody' | 'venom' | 'patience' | 'trophy' | 'redWidow' | 'nightSpinner' | 'miser' | 'firstBite' | 'queenOfWebs'
 
+export type BossId = 'weaver' | 'moth' | 'thief' | 'widow' | 'sandglass' | 'cocoon'
+
+/** Prêmio de pular uma rodada. */
+export type TagId = 'purse' | 'arsenal' | 'gift' | 'sale' | 'rare'
+
 export type ArcadeDifficulty = 'easy' | 'normal' | 'hard'
 
 export type Rarity = 'common' | 'uncommon' | 'rare'
@@ -65,6 +70,10 @@ export interface ArcadeRoundConfig {
   readonly target: number
   readonly moveLimit: number
   readonly modifier: ModifierId
+  /** Rodada de chefe: a regra do chefe no lugar do modificador. */
+  readonly boss: BossId | null
+  /** Talento desligado pelo Ladrão de Seda. */
+  readonly stolen: PerkId | null
   readonly objective: Objective
   readonly perks: readonly PerkId[]
   readonly powers: readonly PowerId[]
@@ -117,6 +126,10 @@ export interface Earnings {
 export interface ArcadeRun {
   readonly seed: string
   readonly difficulty: ArcadeDifficulty
+  /** Aposta do Difícil, de 0 a 5; cada nível soma uma regra. */
+  readonly stake: number
+  /** Etiquetas ganhas ao pular, à espera da próxima loja. */
+  readonly tags: readonly TagId[]
   readonly round: number
   /** Em ordem: a conta de cada sequência passa por eles da esquerda para a direita. */
   readonly perks: readonly PerkId[]
@@ -125,7 +138,8 @@ export interface ArcadeRun {
   readonly totalScore: number
   readonly bestCombo: number
   readonly runsCompleted: number
-  readonly phase: 'playing' | 'shop' | 'lost' | 'cleared'
+  /** choose: antes da rodada, jogar ou pular. */
+  readonly phase: 'choose' | 'playing' | 'shop' | 'lost' | 'cleared'
   readonly shop: Shop | null
   readonly earnings: Earnings | null
 }

@@ -4,15 +4,15 @@ import { dealTable } from '../../game/deck.ts'
 import { createHistory, present, push, replay } from '../../game/history.ts'
 import { findViolations } from '../../game/invariants.ts'
 import { cards, show, table } from '../../game/__tests__/helpers.ts'
-import { MODIFIERS, PERK_IDS, PERK_SLOTS, RUN_CHIPS, TOTAL_ROUNDS } from '../arcade/catalog.ts'
+import { BOSSES, MODIFIERS, PERKS as PERKS_INFO, PERK_IDS, PERK_SLOTS, RUN_CHIPS, TOTAL_ROUNDS } from '../arcade/catalog.ts'
 import { arcadeMode, canUsePower, undoLimit, multiplier, objectiveProgress, powerTargets, tallyRun } from '../arcade/mode.ts'
-import { buy, canBuy, earned, roundSpec, finishRound, leaveShop, reroll, rerollPrice, roundConfig, sell, sellPrice, shift, startRun } from '../arcade/run.ts'
+import { beginRound, bossFor, buy, canBuy, canSkip, earned, isBossRound, roundSpec, skipRound, tagFor, finishRound, leaveShop, reroll, rerollPrice, roundConfig, sell, sellPrice, shift, startRun } from '../arcade/run.ts'
 import type { ArcadeAction, ArcadeRoundConfig, ArcadeSnapshot, ArcadeState } from '../arcade/types.ts'
 import { dailyConfig, dateKey } from '../daily.ts'
 
 const base: ArcadeRoundConfig = {
   seed: 't', round: 1, suits: 1, target: 100000, moveLimit: 50, modifier: 'none',
-  objective: { id: 'combo', goal: 3 }, perks: [], powers: [], runsBefore: 0, coins: 0,
+  objective: { id: 'combo', goal: 3 }, perks: [], powers: [], runsBefore: 0, coins: 0, boss: null, stolen: null,
 }
 const snap = (columns: string[], over: Partial<ArcadeState> = {}, config = base): ArcadeSnapshot => {
   const s = arcadeMode.init(config)
@@ -124,10 +124,12 @@ describe('arcade: corrida', () => {
   it('é determinística, não repete modificador e termina na última rodada', () => {
     let run = startRun('R1')
     const seen: string[] = []
-    while (run.phase === 'playing') {
+    while (run.phase === 'choose' || run.phase === 'playing') {
+      run = beginRound(run)
       const config = roundConfig(run)
       expect(roundConfig(run)).toEqual(config)
-      seen.push(config.modifier)
+      seen.push(config.boss ?? config.modifier)
+      expect(config.boss !== null).toBe(isBossRound(run.round))
       run = finishRound(run, config, arcadeMode.init(config), true)
       if (run.phase === 'shop') {
         expect(run.shop?.items).toHaveLength(5)
@@ -141,6 +143,7 @@ describe('arcade: corrida', () => {
     expect(run.round).toBe(TOTAL_ROUNDS)
     expect(seen[0]).toBe('none')
     expect(new Set(seen).size).toBe(TOTAL_ROUNDS)
+    expect(seen.filter((id) => id in BOSSES)).toHaveLength(3)
     expect(new Set(run.perks).size).toBe(run.perks.length)
   })
 
@@ -195,6 +198,65 @@ describe('arcade: corrida', () => {
     const [e, h] = [shopOf(easy), shopOf(hard)]
     expect(h.shop && rerollPrice(h.shop, 'hard')).toBe((e.shop && rerollPrice(e.shop, 'easy') || 0) + 1)
     expect(h.shop?.items.every((it) => it.price > 3)).toBe(true)
+  })
+
+  it('pular dá etiqueta, e as etiquetas mexem na próxima loja', () => {
+    let run = startRun('TAGS')
+    expect(canSkip(run)).toBe(true)
+    // Acha uma corrida em que a etiqueta da rodada 1 vale para a loja.
+    for (let i = 0; !['gift', 'sale', 'rare'].includes(tagFor(run)); i++) run = startRun(`TAGS${i}`)
+    const tag = tagFor(run)
+    run = beginRound(skipRound(run))
+    expect(run.round).toBe(2)
+    expect(run.tags).toEqual([tag])
+    const shop = finishRound(run, roundConfig(run), arcadeMode.init(roundConfig(run)), true)
+    expect(shop.tags).toEqual([])
+    const first = shop.shop?.items[0]
+    if (tag === 'gift') expect(first?.price).toBe(0)
+    if (tag === 'rare') expect(first && PERKS_INFO[first.id as keyof typeof PERKS_INFO].rarity).toBe('rare')
+    if (tag === 'sale') expect(shop.shop?.items.every((it) => it.price <= 4)).toBe(true)
+    const boss = { ...startRun('B'), round: 3 }
+    expect(canSkip(boss)).toBe(false)
+    expect(skipRound(boss)).toBe(boss)
+    expect(bossFor('B', 3)).not.toBe(bossFor('B', 6))
+  })
+
+  it('apostas somam regras no Difícil e não valem nas outras', () => {
+    expect(startRun('S', 'normal', 5).stake).toBe(0)
+    const s2 = startRun('S', 'hard', 2)
+    expect([s2.coins, s2.powers.length]).toEqual([0, 0])
+    expect(roundSpec(1, 'hard', 1).target).toBeGreaterThan(roundSpec(1, 'hard', 0).target)
+    expect(roundSpec(1, 'hard', 4).moveLimit).toBe(roundSpec(1, 'hard', 0).moveLimit - 10)
+    expect(roundSpec(3, 'hard', 5).target).toBeGreaterThan(roundSpec(3, 'hard', 4).target)
+    expect(roundSpec(2, 'hard', 5).target).toBe(roundSpec(2, 'hard', 4).target)
+    const s3 = { ...startRun('S', 'hard', 3), phase: 'playing' as const }
+    const shop = finishRound(s3, roundConfig(s3), arcadeMode.init(roundConfig(s3)), true)
+    expect(shop.shop?.items.filter((it) => it.kind === 'perk')).toHaveLength(2)
+  })
+
+  it('chefes: Tecelã, Casulo, Ladrão, Mariposa e Viúva', () => {
+    const weaver = { ...base, boss: 'weaver' as const }
+    const fresh = arcadeMode.init(weaver)
+    const dealt = act(weaver, { ...fresh, arcade: { ...fresh.arcade, combo: 6 } }, { t: 'deal' })
+    expect(dealt.arcade.combo).toBe(0)
+    expect(dealt.arcade.movesLeft).toBe(base.moveLimit - 5)
+    const cocoon = { ...base, boss: 'cocoon' as const }
+    expect(canUsePower(cocoon, snap(['Ks'], { powers: ['hourglass'] }, cocoon), { t: 'power', power: 'hourglass' })).toBe(false)
+    expect(undoLimit({ perks: [], difficulty: 'normal' }, 'cocoon')).toBe(0)
+    const thiefRun = { ...startRun('LADRAO'), perks: ['venom', 'heavyBody'] as const, round: 3 }
+    const thiefCfg = roundConfig({ ...thiefRun, perks: [...thiefRun.perks] })
+    if (thiefCfg.boss === 'thief') {
+      expect(thiefCfg.stolen).toBe('venom')
+      expect(thiefCfg.perks).toEqual(['heavyBody'])
+    }
+    const moth = { ...base, boss: 'moth' as const }
+    const revealed = act(base, snap(['#5s 8h', '9h']), { t: 'move', from: 0, index: 1, to: 1 })
+    expect(revealed.arcade.movesLeft).toBe(base.moveLimit - 1)
+    const flipped = act(moth, snap(['#5s 8h', '9h'], {}, moth), { t: 'move', from: 0, index: 1, to: 1 })
+    expect(flipped.arcade.movesLeft).toBe(base.moveLimit - 2)
+    const widow = { ...base, boss: 'widow' as const }
+    const idle = act(widow, snap(['Ks 5h', '3c 9d', ''], {}, widow), { t: 'move', from: 1, index: 1, to: 2 })
+    expect(idle.arcade.movesLeft).toBe(base.moveLimit - 4)
   })
 
   it('a conta da sequência passa pelos talentos na ordem da fileira', () => {

@@ -210,3 +210,5 @@
   & .perk-icons { display: flex; gap: 3px; & svg, & i { width: 22px; height: 22px; } & svg { padding: 3px; border-radius: 4px; background: var(--panel-2); color: var(--text); } & i { border-radius: 4px; border: 2px dashed var(--line); } }
 }
 @media (max-width: 760px) { .chip-perks { flex: 1; justify-content: space-between; } }
+.chip-boss { --accent: var(--danger); background: color-mix(in srgb, var(--danger) 14%, var(--panel));
+  & b { display: flex; align-items: center; gap: 0.35rem; color: color-mix(in srgb, var(--danger) 55%, white); & svg { flex: none; width: 15px; height: 15px; } } }

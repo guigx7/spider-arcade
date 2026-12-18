@@ -2,7 +2,7 @@ import { replay } from '../game/history.ts'
 import type { CoreAction, SuitCount } from '../game/types.ts'
 import { arcadeMode } from '../modes/arcade/mode.ts'
 import { roundConfig } from '../modes/arcade/run.ts'
-import { DIFFICULTIES, PERK_SLOTS, PERKS, POWERS, TOTAL_ROUNDS } from '../modes/arcade/catalog.ts'
+import { DIFFICULTIES, MAX_STAKE, PERK_SLOTS, PERKS, POWERS, TAGS, TOTAL_ROUNDS } from '../modes/arcade/catalog.ts'
 import type { ArcadeAction, ArcadeRun, ShopItem } from '../modes/arcade/types.ts'
 import { classicMode } from '../modes/classic.ts'
 import { dailyConfig, isDateKey } from '../modes/daily.ts'
@@ -81,7 +81,7 @@ export function loadSession(kind: SessionKind): Restored | null {
 
   if (kind === 'arcade') {
     const run = readRun(raw['run'])
-    if (run?.phase !== 'playing') return null
+    if (run?.phase !== 'playing' && run?.phase !== 'choose') return null
     const config = roundConfig(run)
     const history = replay(arcadeMode, config, log.actions as ArcadeAction[], log.cursor)
     return history && { session: { ...meta, kind, run, config, history }, elapsed: log.elapsed }
@@ -113,14 +113,15 @@ const isShop = (s: unknown): boolean =>
 function readRun(input: unknown): ArcadeRun | null {
   if (!isRecord(input)) return null
   // Corridas de antes das dificuldades eram todas normais.
-  const raw = { difficulty: 'normal', ...input }
+  const raw = { difficulty: 'normal', stake: 0, tags: [], ...input }
   const r = raw as Partial<Record<keyof ArcadeRun, unknown>>
   const ids = (v: unknown, table: object) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x in table)
   const ok = typeof r.seed === 'string' && typeof r.difficulty === 'string' && r.difficulty in DIFFICULTIES
+    && Number.isInteger(r.stake) && (r.stake as number) >= 0 && (r.stake as number) <= MAX_STAKE && ids(r.tags, TAGS)
     && Number.isInteger(r.round) && (r.round as number) >= 1 && (r.round as number) <= TOTAL_ROUNDS
     && ids(r.perks, PERKS) && ids(r.powers, POWERS) && (r.perks as unknown[]).length <= PERK_SLOTS
     && [r.coins, r.totalScore, r.bestCombo, r.runsCompleted].every((n) => typeof n === 'number' && n >= 0)
-    && (r.phase === 'playing' ? r.shop === null : r.phase === 'shop' && isShop(r.shop) && isRecord(r.earnings))
+    && (r.phase === 'playing' || r.phase === 'choose' ? r.shop === null : r.phase === 'shop' && isShop(r.shop) && isRecord(r.earnings))
   return ok ? (raw as unknown as ArcadeRun) : null
 }
 

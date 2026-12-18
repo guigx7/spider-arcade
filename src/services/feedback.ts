@@ -1,7 +1,7 @@
 import { columnOffsets, jolt, liveLayout, toScreen } from '../animation/layout.ts'
 import { burst, floatText, webRing } from '../animation/particles.ts'
 import { currentPace, DUR, type FxCue } from '../animation/timeline.ts'
-import { POWERS } from '../modes/arcade/catalog.ts'
+import { POWERS, TAGS } from '../modes/arcade/catalog.ts'
 import type { ArcadeEvent } from '../modes/arcade/types.ts'
 import { useGame } from '../store/gameStore.ts'
 import { snapshotOf } from '../store/session.ts'
@@ -176,6 +176,7 @@ export function startFeedback(): () => void {
       case 'invalid': play('invalid'); break
       case 'select': play('select'); break
       case 'hint': play('hint'); break
+      case 'skip': play('reward'); useUi.getState().notify(`Etiqueta ${TAGS[signal.tag].name}: ${TAGS[signal.tag].text}`, 'reward'); break
       case 'round-lost': later(350, () => { play('defeat') }); break
     }
   })

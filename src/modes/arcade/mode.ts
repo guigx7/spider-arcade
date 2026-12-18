@@ -12,8 +12,8 @@ import type {
 const has = (config: ArcadeRoundConfig, perk: PerkId) => config.perks.includes(perk)
 
 export const powerSlots = (perks: readonly PerkId[]): number => BASE_POWER_SLOTS + (perks.includes('silkPouch') ? 1 : 0)
-export const undoLimit = (run: Pick<ArcadeRun, 'perks' | 'difficulty'>): number =>
-  DIFFICULTIES[run.difficulty].undos + (run.perks.includes('rewinder') ? REWINDER_UNDOS : 0)
+export const undoLimit = (run: Pick<ArcadeRun, 'perks' | 'difficulty'>, boss: ArcadeRoundConfig['boss'] = null): number =>
+  boss === 'cocoon' ? 0 : DIFFICULTIES[run.difficulty].undos + (run.perks.includes('rewinder') ? REWINDER_UNDOS : 0)
 
 export function multiplierCap(config: ArcadeRoundConfig): number {
   if (config.modifier === 'thinLace') return 2
@@ -135,7 +135,7 @@ function powerOnTable(table: TableState, action: PowerAction): { table: TableSta
 
 /** O poder faria algo agora? A interface usa isto para habilitar o botão e as colunas-alvo. */
 export function canUsePower(config: ArcadeRoundConfig, state: ArcadeSnapshot, action: PowerAction): boolean {
-  if (config.modifier === 'eclipse' || !state.arcade.powers.includes(action.power)) return false
+  if (config.modifier === 'eclipse' || config.boss === 'cocoon' || !state.arcade.powers.includes(action.power)) return false
   if (arcadeMode.status(config, state) !== 'playing') return false
   switch (action.power) {
     case 'hourglass': return true
@@ -188,7 +188,7 @@ function scoreEvents(
   for (const event of tableEvents) {
     events.push(event)
     if (event.type === 'flip') {
-      arcade = { ...arcade, reveals: arcade.reveals + 1 }
+      arcade = { ...arcade, reveals: arcade.reveals + 1, movesLeft: config.boss === 'moth' ? Math.max(0, arcade.movesLeft - 1) : arcade.movesLeft }
       progressed = true
       const value = config.modifier === 'darkNight' ? 0 : POINTS.reveal * (has(config, 'compoundEye') ? 3 : 1)
       if (value > 0) gains.push({ points: value, column: event.column })
@@ -198,7 +198,7 @@ function scoreEvents(
       runs.push(event)
       arcade = {
         ...arcade,
-        movesLeft: arcade.movesLeft + RUN_BONUS_MOVES,
+        movesLeft: arcade.movesLeft + RUN_BONUS_MOVES * (config.boss === 'sandglass' ? 2 : 1),
         dealsAtFirstRun: arcade.dealsAtFirstRun ?? arcade.deals,
       }
       if (arcade.powers.length < powerSlots(config.perks)) {
@@ -216,6 +216,8 @@ function scoreEvents(
     : progressed ? previous + 1 : keeps ? previous : has(config, 'elasticSilk') ? Math.floor(previous / 2) : 0
   if (combo !== previous) events.push({ type: 'combo', value: combo, broken: combo < previous, previous })
   arcade = { ...arcade, combo, bestCombo: Math.max(arcade.bestCombo, combo) }
+  // A Viúva cobra a jogada que não fez nada.
+  if (move && !progressed && !keeps && config.boss === 'widow') arcade = { ...arcade, movesLeft: Math.max(0, arcade.movesLeft - 3) }
 
   const factor = multiplier(config, combo) * (config.modifier === 'rush' ? 1.3 : 1) * (base.spark > 0 ? 2 : 1)
   let score = before.score
@@ -297,10 +299,13 @@ export const arcadeMode: GameMode<ArcadeRoundConfig, ArcadeSnapshot, ArcadeActio
     if (action.t === 'deal') {
       const result = dealRow(state.table)
       if (!result.ok) return result
-      const cost = config.modifier === 'headwind' ? 4 : 1
-      return finish(config, state, scoreEvents(config, state, result.state, result.events, null, {
-        ...a, movesLeft: Math.max(0, a.movesLeft - cost), deals: a.deals + 1,
-      }))
+      const weaver = config.boss === 'weaver'
+      const cost = weaver ? 5 : config.modifier === 'headwind' ? 4 : 1
+      const scored = scoreEvents(config, state, result.state, result.events, null, {
+        ...a, movesLeft: Math.max(0, a.movesLeft - cost), deals: a.deals + 1, combo: weaver ? 0 : a.combo,
+      })
+      if (weaver && a.combo > 0) scored.events.unshift({ type: 'combo', value: 0, broken: true, previous: a.combo })
+      return finish(config, state, scored)
     }
 
     const result = moveCards(state.table, action, { ignoreRank: a.wild })
