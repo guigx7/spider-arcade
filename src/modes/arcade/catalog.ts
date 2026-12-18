@@ -1,10 +1,9 @@
-import type { ModifierId, Objective, PerkId, PowerId, Rarity } from './types.ts'
+import type { ArcadeDifficulty, ModifierId, Objective, PerkId, PowerId, Rarity } from './types.ts'
 
 /** Conteúdo do modo Arcade: nomes, descrições e números de balanceamento. */
 
 export const TOTAL_ROUNDS = 8
 export const BASE_POWER_SLOTS = 3
-export const BASE_UNDOS = 5
 export const REWINDER_UNDOS = 4
 
 export const POINTS = { link: 20, reveal: 15, kingToEmpty: 60 } as const
@@ -13,11 +12,43 @@ export const RUN_CHIPS = 400
 
 /** Loja e moedas. */
 export const PERK_SLOTS = 5
-export const STARTING_COINS = 4
 export const PRICES: Record<Rarity, number> = { common: 4, uncommon: 6, rare: 8 }
 export const POWER_PRICE = 3
 export const REROLL_PRICE = 2
-export const COINS = { round: 4, perMoves: 5, movesCap: 5, interestPer: 5, interestCap: 5, objective: 3 } as const
+export interface DifficultyInfo {
+  readonly name: string
+  readonly text: string
+  /** Multiplica a meta de cada rodada. */
+  readonly target: number
+  /** Soma ao limite de movimentos de cada rodada. */
+  readonly moves: number
+  readonly undos: number
+  readonly coins: number
+  readonly starterPowers: number
+  readonly interestCap: number
+  /** Soma ao preço de tudo na loja, inclusive a troca de estoque. */
+  readonly markup: number
+  /** Modificador desde a primeira rodada. */
+  readonly earlyModifiers: boolean
+}
+
+export const DIFFICULTIES: Record<ArcadeDifficulty, DifficultyInfo> = {
+  easy: {
+    name: 'Fácil', text: 'Metas 20% menores, 15 movimentos a mais, 8 desfazeres, dois poderes e 6 moedas para começar.',
+    target: 0.8, moves: 15, undos: 8, coins: 6, starterPowers: 2, interestCap: 5, markup: 0, earlyModifiers: false,
+  },
+  normal: {
+    name: 'Normal', text: 'Metas originais, 5 desfazeres, um poder e 4 moedas para começar.',
+    target: 1, moves: 0, undos: 5, coins: 4, starterPowers: 1, interestCap: 5, markup: 0, earlyModifiers: false,
+  },
+  hard: {
+    name: 'Difícil', text: 'Metas 35% maiores, 10 movimentos a menos, 2 desfazeres, loja 1 moeda mais cara, juros até 3 e modificador já na primeira rodada.',
+    target: 1.35, moves: -10, undos: 2, coins: 2, starterPowers: 1, interestCap: 3, markup: 1, earlyModifiers: true,
+  },
+}
+export const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as ArcadeDifficulty[]
+
+export const COINS = { round: 4, perMoves: 5, movesCap: 5, interestPer: 5, objective: 3 } as const
 export const RARITY_NAME: Record<Rarity, string> = { common: 'Comum', uncommon: 'Incomum', rare: 'Raro' }
 export const COMBO_STEP = 0.25
 export const BASE_MULT_CAP = 4

@@ -116,6 +116,15 @@ describe('arcade na store', () => {
     expect(useStats.getState().classic[1].played).toBe(0)
   })
 
+  it('dificuldade fica na corrida, no save e no recorde', () => {
+    game().startArcade('DIF', 'hard')
+    const s = game().session
+    expect(s?.kind === 'arcade' && s.run.difficulty).toBe('hard')
+    game().giveUpRun()
+    expect(useStats.getState().arcadeBy.hard.played).toBe(1)
+    expect(useStats.getState().arcadeBy.normal.played).toBe(0)
+  })
+
   it('desistir registra a corrida', () => {
     game().startArcade('QUIT')
     game().giveUpRun()

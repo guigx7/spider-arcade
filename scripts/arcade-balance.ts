@@ -1,16 +1,20 @@
 /** Simula corridas com o bot guloso para calibrar metas e limites de `catalog.ts`. */
 import { createBot } from '../src/game/bot.ts'
-import type { ArcadeRoundConfig, ArcadeSnapshot, PerkId } from '../src/modes/arcade/types.ts'
+import type { ArcadeDifficulty, ArcadeRoundConfig, ArcadeSnapshot, PerkId } from '../src/modes/arcade/types.ts'
 import { ROUNDS } from '../src/modes/arcade/catalog.ts'
 import { arcadeMode } from '../src/modes/arcade/mode.ts'
+import { roundSpec } from '../src/modes/arcade/run.ts'
 import { classicMode } from '../src/modes/classic.ts'
 
 const N = Number(process.argv[2] ?? 300)
 /** Talentos para simular uma montagem, ex.: `npm run balance -- 200 venom,heavyBody`. */
-const PERKS = (process.argv[3]?.split(',') ?? []) as PerkId[]
+const PERKS = (process.argv[3]?.split(',').filter(Boolean) ?? []) as PerkId[]
+/** Dificuldade: easy, normal ou hard. */
+const LEVEL = (process.argv[4] ?? 'normal') as ArcadeDifficulty
 const q = (xs: number[], p: number) => xs.toSorted((a, b) => a - b)[Math.floor((xs.length - 1) * p)]
 
-ROUNDS.forEach((spec, r) => {
+ROUNDS.forEach((_, r) => {
+  const spec = roundSpec(r + 1, LEVEL)
   const scores: number[] = []
   let wins = 0
   for (let i = 0; i < N; i++) {

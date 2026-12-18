@@ -3,16 +3,17 @@ import { createRng, pickOne } from '../../game/rng.ts'
 import { dealRow, isCleared, linksTo, moveCards, settle } from '../../game/rules.ts'
 import type { Card, Column, CoreEvent, GameMode, MoveAction, Suit, TableState } from '../../game/types.ts'
 import {
-  BASE_MULT_CAP, BASE_POWER_SLOTS, BASE_UNDOS, COMBO_STEP, POINTS, POWERS, POWER_IDS, REWINDER_UNDOS, RUN_BONUS_MOVES, RUN_CHIPS,
+  BASE_MULT_CAP, BASE_POWER_SLOTS, COMBO_STEP, DIFFICULTIES, POINTS, POWERS, POWER_IDS, REWINDER_UNDOS, RUN_BONUS_MOVES, RUN_CHIPS,
 } from './catalog.ts'
 import type {
-  ArcadeAction, ArcadeEvent, ArcadeRoundConfig, ArcadeSnapshot, ArcadeState, PerkId, PowerAction, TallyEvent, TallyStep,
+  ArcadeAction, ArcadeEvent, ArcadeRoundConfig, ArcadeRun, ArcadeSnapshot, ArcadeState, PerkId, PowerAction, TallyEvent, TallyStep,
 } from './types.ts'
 
 const has = (config: ArcadeRoundConfig, perk: PerkId) => config.perks.includes(perk)
 
 export const powerSlots = (perks: readonly PerkId[]): number => BASE_POWER_SLOTS + (perks.includes('silkPouch') ? 1 : 0)
-export const undoLimit = (perks: readonly PerkId[]): number => BASE_UNDOS + (perks.includes('rewinder') ? REWINDER_UNDOS : 0)
+export const undoLimit = (run: Pick<ArcadeRun, 'perks' | 'difficulty'>): number =>
+  DIFFICULTIES[run.difficulty].undos + (run.perks.includes('rewinder') ? REWINDER_UNDOS : 0)
 
 export function multiplierCap(config: ArcadeRoundConfig): number {
   if (config.modifier === 'thinLace') return 2
@@ -213,7 +214,7 @@ function scoreEvents(
   const combo = move === null
     ? previous
     : progressed ? previous + 1 : keeps ? previous : has(config, 'elasticSilk') ? Math.floor(previous / 2) : 0
-  if (combo !== previous) events.push({ type: 'combo', value: combo, broken: combo < previous })
+  if (combo !== previous) events.push({ type: 'combo', value: combo, broken: combo < previous, previous })
   arcade = { ...arcade, combo, bestCombo: Math.max(arcade.bestCombo, combo) }
 
   const factor = multiplier(config, combo) * (config.modifier === 'rush' ? 1.3 : 1) * (base.spark > 0 ? 2 : 1)

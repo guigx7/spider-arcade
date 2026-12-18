@@ -23,7 +23,7 @@ export function ShopDialog({ outcome, onQuit }: { outcome: Extract<Outcome, { ki
   const shop = run.shop
   const earnings = run.earnings
   if (!shop || !earnings) return null
-  const price = rerollPrice(shop)
+  const price = rerollPrice(shop, run.difficulty)
   const lines = [
     { label: 'Rodada vencida', value: earnings.round },
     { label: 'Movimentos que sobraram', value: earnings.moves },

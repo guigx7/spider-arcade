@@ -21,7 +21,39 @@
   &[data-alert] { border-color: var(--danger); & dd { color: var(--danger); } }
 }
 .meter-score dd { color: var(--primary); }
-.meter-mult[data-hot] { border-color: var(--reward); & dd { color: var(--reward); } }
+.meter-mult {
+  isolation: isolate; transition: border-color 200ms, box-shadow 200ms;
+  & dt, & dd { position: relative; z-index: 1; }
+  & .combo-num { display: inline-block; color: var(--text); font-weight: 700; }
+  & dd { transform-origin: 20% 70%; }
+  &[data-heat='1'] { --flame: var(--reward); border-color: var(--reward); & dd { color: var(--reward); } }
+  &[data-heat='2'] { --flame: #ff9b4a; border-color: #ff9b4a; box-shadow: 0 4px 0 rgb(0 0 0 / 0.4), 0 0 14px color-mix(in srgb, #ff9b4a 45%, transparent); & dd { color: #ffd27a; } }
+  &[data-heat='3'] { --flame: var(--danger); border-color: var(--danger); box-shadow: 0 4px 0 rgb(0 0 0 / 0.4), 0 0 22px color-mix(in srgb, var(--danger) 60%, transparent);
+    animation: meter-burn 180ms steps(2) infinite; & dd { color: #fff1c9; text-shadow: 0 0 10px var(--danger); } }
+  &[data-change='up'] .combo-num { animation: combo-num 320ms cubic-bezier(0.3, 1.8, 0.5, 1); }
+  &[data-change='break'] { border-color: var(--danger); }
+}
+.mult-pop { animation: mult-pop 420ms cubic-bezier(0.25, 1.9, 0.45, 1); }
+.mult-break { color: var(--danger) !important; animation: mult-break 520ms cubic-bezier(0.3, 0.7, 0.4, 1); }
+.combo-lost { position: absolute; z-index: 2; right: 8px; top: 2px; font-family: var(--display); font-size: 1.1rem; color: var(--danger); animation: combo-lost 900ms ease-out forwards; }
+/* Brasas: quadradinhos que sobem do pé do medidor, mais e mais rápidos com o calor. */
+.embers { position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(to top, color-mix(in srgb, var(--flame) 38%, transparent), transparent 70%);
+  & i { position: absolute; bottom: -6px; left: var(--x); width: 5px; height: 5px; background: var(--flame); box-shadow: 0 0 6px var(--flame);
+    animation: ember calc(1100ms - var(--heat-speed, 0ms)) steps(6) calc(var(--i) * -137ms) infinite; }
+  & i:nth-child(3n) { width: 4px; height: 4px; background: #fff3c4; }
+  & i:nth-child(4n+1) { width: 7px; height: 7px; }
+}
+.meter-mult[data-heat='2'] .embers { --heat-speed: 250ms; }
+.meter-mult[data-heat='3'] .embers { --heat-speed: 450ms; background: linear-gradient(to top, color-mix(in srgb, var(--flame) 60%, transparent), transparent 85%); }
+@keyframes ember { 0% { translate: 0 0; opacity: 0; } 15% { opacity: 1; } 100% { translate: 6px -60px; opacity: 0; scale: 0.4; } }
+@keyframes mult-pop { 0% { scale: 1.45; rotate: var(--tilt); filter: brightness(2.2); } 55% { scale: 0.92; rotate: calc(var(--tilt) * -0.4); } 100% { scale: 1; rotate: 0deg; } }
+@keyframes combo-num { 0% { scale: 1.6; translate: 0 -4px; } 100% { scale: 1; } }
+@keyframes mult-break { 0% { translate: 0 0; } 15% { translate: -7px 0; rotate: -8deg; } 30% { translate: 6px 2px; rotate: 6deg; } 45% { translate: -4px 4px; } 60% { translate: 3px 6px; rotate: 14deg; opacity: 0.6; } 100% { translate: 0 0; rotate: 0deg; opacity: 1; } }
+@keyframes combo-lost { from { translate: 0 0; opacity: 1; } to { translate: 0 26px; opacity: 0; } }
+@keyframes meter-burn { 50% { translate: 1px -1px; } }
+:root[data-motion='reduced'] .meter-mult { animation: none; & *, & .embers i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .meter-mult, .meter-mult * { animation: none !important; } }
 
 .label-short { display: none; }
 

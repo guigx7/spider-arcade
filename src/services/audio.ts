@@ -6,7 +6,7 @@ import { useSettings } from '../store/settingsStore.ts'
  */
 export type SoundId =
   | 'select' | 'move' | 'dealCard' | 'flip' | 'invalid' | 'run' | 'gain' | 'lose' | 'win' | 'defeat'
-  | 'button' | 'hint' | 'undo' | 'power' | 'combo' | 'reward'
+  | 'button' | 'hint' | 'undo' | 'power' | 'combo' | 'reward' | 'comboBreak' | 'milestone'
 
 interface Tone {
   readonly at?: number
@@ -123,6 +123,16 @@ export function play(id: SoundId, level = 0): void {
     case 'hint': seq([79, 86], 0.08, 0.16, 0.09, 'triangle'); break
     case 'undo': tone(sfx, { f: 560, to: 260, d: 0.1, v: 0.12, w: 'triangle' }); swish(2000, 0.07, 0.18); break
     case 'power': tone(sfx, { f: 140, to: 880, d: 0.28, v: 0.12, w: 'sawtooth' }); seq([76, 83, 88], 0.07, 0.18, 0.08); break
+    case 'comboBreak':
+      tone(sfx, { f: 440, to: 70, d: 0.34, v: 0.16, w: 'sawtooth' })
+      tone(sfx, { at: 0.05, f: 300, to: 60, d: 0.3, v: 0.12 })
+      swish(1400, 0.22, 0.32)
+      break
+    case 'milestone':
+      seq([72, 76, 79, 84, 88, 91, 96].map((n) => n + Math.min(level, 12)), 0.04, 0.2, 0.11)
+      tone(sfx, { f: midi(48), to: midi(60), d: 0.45, v: 0.22, w: 'triangle' })
+      swish(6000, 0.25, 0.2, 0.05)
+      break
     case 'reward': seq([79, 83, 86, 91], 0.07, 0.22, 0.1, 'triangle'); break
     case 'win':
       seq([60, 64, 67, 72, 67, 72, 76, 79, 76, 79, 84, 88], 0.095, 0.24, 0.12)

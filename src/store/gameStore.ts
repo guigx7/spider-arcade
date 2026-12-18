@@ -5,7 +5,7 @@ import { randomSeed } from '../game/rng.ts'
 import type { BaseSnapshot, CoreAction, RuleError, SuitCount } from '../game/types.ts'
 import { arcadeMode, undoLimit } from '../modes/arcade/mode.ts'
 import { buy, finishRound, leaveShop, reroll, roundConfig, sell, shift, startRun } from '../modes/arcade/run.ts'
-import type { ArcadeAction, ArcadeEvent, ArcadeRun } from '../modes/arcade/types.ts'
+import type { ArcadeAction, ArcadeDifficulty, ArcadeEvent, ArcadeRun } from '../modes/arcade/types.ts'
 import { classicMode, type ClassicConfig } from '../modes/classic.ts'
 import { dailyConfig, dateKey } from '../modes/daily.ts'
 import { emit } from '../services/bus.ts'
@@ -27,7 +27,7 @@ interface GameStore {
 
   startClassic(suits: SuitCount, seed?: string): void
   startDaily(): void
-  startArcade(seed?: string): void
+  startArcade(seed?: string, difficulty?: ArcadeDifficulty): void
   /** Retoma o save do modo; false se não houver nada aproveitável. */
   resume(kind: SessionKind): boolean
   restart(): void
@@ -106,7 +106,7 @@ export const useGame = create<GameStore>()((set, get) => {
       const run = finishRound(session.run, session.config, final, won)
       if (run.phase === 'shop') saveRun(run)
       else clearSession('arcade')
-      const tally = run.phase === 'shop' ? { best: false, previousBest: stats.arcade.bestScore } : stats.recordArcade(run)
+      const tally = run.phase === 'shop' ? { best: false, previousBest: stats.arcadeBy[run.difficulty].bestScore } : stats.recordArcade(run)
       return { kind: 'arcade', run, roundScore: final.score, ...tally }
     }
     const result = resultOf(session, elapsed, true)
@@ -120,7 +120,7 @@ export const useGame = create<GameStore>()((set, get) => {
   const travel = (cause: 'undo' | 'redo'): boolean => {
     const { session, elapsed } = get()
     if (!session || session.status !== 'playing') return false
-    if (cause === 'undo' && session.kind === 'arcade' && session.undos >= undoLimit(session.run.perks)) return false
+    if (cause === 'undo' && session.kind === 'arcade' && session.undos >= undoLimit(session.run)) return false
     const can = cause === 'undo' ? canUndo<unknown, unknown>(session.history) : canRedo<unknown, unknown>(session.history)
     if (!can) return false
     const step = cause === 'undo' ? undo : redo
@@ -153,7 +153,7 @@ export const useGame = create<GameStore>()((set, get) => {
       const config = dailyConfig(date)
       open({ ...newMeta(), kind: 'daily', date, config, history: solitaire(config) }, 0, true)
     },
-    startArcade(seed = randomSeed()) { openRound(startRun(seed)) },
+    startArcade(seed = randomSeed(), difficulty = 'normal') { openRound(startRun(seed, difficulty)) },
 
     resume(kind) {
       const saved = loadSession(kind)
@@ -179,7 +179,7 @@ export const useGame = create<GameStore>()((set, get) => {
       if (!session) return
       if (session.kind === 'arcade') {
         // Reiniciar a rodada seria desfazer infinito: no Arcade, recomeça a corrida.
-        openRound(startRun(randomSeed()))
+        openRound(startRun(randomSeed(), session.run.difficulty))
         return
       }
       open({ ...session, ...newMeta(), history: solitaire(session.config) }, 0, true)

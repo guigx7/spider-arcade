@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { SuitCount } from '../game/types.ts'
 import { TOTAL_ROUNDS } from '../modes/arcade/catalog.ts'
-import type { ArcadeRun } from '../modes/arcade/types.ts'
+import type { ArcadeDifficulty, ArcadeRun } from '../modes/arcade/types.ts'
 import { isRecord, load, save } from '../services/storage.ts'
 
 export interface DifficultyStats {
@@ -38,6 +38,8 @@ export interface StatsData {
   readonly classic: Record<SuitCount, DifficultyStats>
   readonly daily: Readonly<Record<string, DailyResult>>
   readonly arcade: ArcadeStats
+  /** O mesmo, separado por dificuldade. O total acima soma todas. */
+  readonly arcadeBy: Record<ArcadeDifficulty, ArcadeStats>
 }
 
 export interface Records { readonly score: boolean; readonly time: boolean; readonly moves: boolean; readonly previousBest: number | null }
@@ -46,7 +48,10 @@ const EMPTY: DifficultyStats = {
   played: 0, won: 0, streak: 0, bestStreak: 0, runs: 0, time: 0, bestScore: null, bestTime: null, fewestMoves: null,
 }
 const EMPTY_ARCADE: ArcadeStats = { played: 0, cleared: 0, bestRound: 0, bestScore: 0, bestCombo: 0 }
-export const emptyStats = (): StatsData => ({ classic: { 1: EMPTY, 2: EMPTY, 4: EMPTY }, daily: {}, arcade: EMPTY_ARCADE })
+export const emptyStats = (): StatsData => ({
+  classic: { 1: EMPTY, 2: EMPTY, 4: EMPTY }, daily: {}, arcade: EMPTY_ARCADE,
+  arcadeBy: { easy: EMPTY_ARCADE, normal: EMPTY_ARCADE, hard: EMPTY_ARCADE },
+})
 
 /** Copia só os campos conhecidos e com o tipo certo. */
 function merge<T extends object>(base: T, raw: unknown): T {
@@ -65,11 +70,18 @@ function restore(): StatsData {
   const raw = load('stats')
   if (!isRecord(raw)) return emptyStats()
   const c = isRecord(raw['classic']) ? raw['classic'] : {}
+  const by = isRecord(raw['arcadeBy']) ? raw['arcadeBy'] : {}
   const daily = isRecord(raw['daily']) ? Object.entries(raw['daily']).filter((e): e is [string, DailyResult] => isDaily(e[1])) : []
   return {
     classic: { 1: merge(EMPTY, c['1']), 2: merge(EMPTY, c['2']), 4: merge(EMPTY, c['4']) },
     daily: Object.fromEntries(daily),
     arcade: merge(EMPTY_ARCADE, raw['arcade']),
+    // Recordes de antes das dificuldades contam como Normal.
+    arcadeBy: {
+      easy: merge(EMPTY_ARCADE, by['easy']),
+      normal: merge(EMPTY_ARCADE, isRecord(raw['arcadeBy']) ? by['normal'] : raw['arcade']),
+      hard: merge(EMPTY_ARCADE, by['hard']),
+    },
   }
 }
 
@@ -132,20 +144,20 @@ export const useStats = create<StatsStore>()((set, get) => ({
     }
   },
   recordArcade(run) {
-    const a = get().arcade
-    set({
-      arcade: {
-        played: a.played + 1, cleared: a.cleared + (run.phase === 'cleared' ? 1 : 0),
-        bestRound: Math.max(a.bestRound, Math.min(run.round, TOTAL_ROUNDS)),
-        bestScore: Math.max(a.bestScore, run.totalScore), bestCombo: Math.max(a.bestCombo, run.bestCombo),
-      },
+    const add = (a: ArcadeStats): ArcadeStats => ({
+      played: a.played + 1, cleared: a.cleared + (run.phase === 'cleared' ? 1 : 0),
+      bestRound: Math.max(a.bestRound, Math.min(run.round, TOTAL_ROUNDS)),
+      bestScore: Math.max(a.bestScore, run.totalScore), bestCombo: Math.max(a.bestCombo, run.bestCombo),
     })
-    return { best: run.totalScore > a.bestScore, previousBest: a.bestScore }
+    const { arcade, arcadeBy } = get()
+    const tier = arcadeBy[run.difficulty]
+    set({ arcade: add(arcade), arcadeBy: { ...arcadeBy, [run.difficulty]: add(tier) } })
+    return { best: run.totalScore > tier.bestScore, previousBest: tier.bestScore }
   },
   clear: () => { set(emptyStats()) },
 }))
 
-useStats.subscribe(({ classic, daily, arcade }) => { save('stats', { classic, daily, arcade }) })
+useStats.subscribe(({ classic, daily, arcade, arcadeBy }) => { save('stats', { classic, daily, arcade, arcadeBy }) })
 
 /** Dias vencidos em sequência até hoje (hoje ainda em aberto não quebra). */
 export function dailyStreak(daily: StatsData['daily'], today: Date, keyOf: (d: Date) => string): number {

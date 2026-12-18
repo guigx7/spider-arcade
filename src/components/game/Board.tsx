@@ -10,6 +10,7 @@ import { deal, pickTargets } from '../../store/interactions'
 import { arcadeSnapshotOf, snapshotOf, type Session } from '../../store/session'
 import { useSettings } from '../../store/settingsStore'
 import { DIFFICULTY_NAME, suitsLabel } from '../../utils/format'
+import { DIFFICULTIES } from '../../modes/arcade/catalog'
 import { PlayingCard, type CardMark } from './PlayingCard'
 import { useBoardPointer } from './useBoardPointer'
 import { TableEmblem } from './TableEmblem'
@@ -110,7 +111,7 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
       {!layout.compact && layout.width > 900 && (
         <p className="board-tag" style={{ top: layout.slots[0]?.y, height: layout.cardH * layout.slotScale }}>
           {MODE_NAME[session.kind]}
-          <span>{DIFFICULTY_NAME[session.config.suits]}, {suitsLabel(session.config.suits)}</span>
+          <span>{session.kind === 'arcade' ? DIFFICULTIES[session.run.difficulty].name : DIFFICULTY_NAME[session.config.suits]}, {suitsLabel(session.config.suits)}</span>
         </p>
       )}
       {table.columns.map((column, i) => {

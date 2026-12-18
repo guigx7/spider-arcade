@@ -59,7 +59,7 @@ export function GameScreen() {
     if (!now) return
     const restart = () => { navigate('game', () => { useGame.getState().restart() }) }
     if (!started(now)) restart()
-    else if (now.kind === 'arcade') ask({ title: 'Começar outra corrida?', text: `Você volta à rodada 1 e perde a corrida atual, na rodada ${now.run.round}.`, yes: 'Começar outra', onYes: () => { navigate('game', () => { useGame.getState().giveUpRun(); useGame.getState().startArcade() }) } })
+    else if (now.kind === 'arcade') ask({ title: 'Começar outra corrida?', text: `Você volta à rodada 1 e perde a corrida atual, na rodada ${now.run.round}.`, yes: 'Começar outra', onYes: () => { navigate('game', () => { useGame.getState().giveUpRun(); useGame.getState().startArcade(undefined, now.run.difficulty) }) } })
     else ask({ title: 'Recomeçar a partida?', text: 'As mesmas cartas voltam à posição inicial. O andamento atual será perdido.', yes: 'Recomeçar', onYes: restart })
   }, [ask, navigate])
 
@@ -129,6 +129,37 @@ function Label({ full, short }: { full: string; short: string }) {
   return <><span className="label-full">{full}</span><span className="label-short" aria-hidden="true">{short}</span></>
 }
 
+/** Nível do fogo no medidor: 0 apagado, 3 em brasa. */
+const comboHeat = (combo: number): number => (combo >= 12 ? 3 : combo >= 8 ? 2 : combo >= 4 ? 1 : 0)
+
+/**
+ * Combo e multiplicador. Cada subida dá um tranco torto no número; acima de 4
+ * o medidor pega fogo, e o fogo cresce; ao quebrar, o número cai e treme.
+ */
+function ComboMeter({ combo, mult }: { combo: number; mult: number }) {
+  const [seen, setSeen] = useState(combo)
+  const [change, setChange] = useState<{ kind: 'up' | 'break'; lost: number; n: number } | null>(null)
+  if (combo !== seen) {
+    setSeen(combo)
+    setChange({ kind: combo > seen ? 'up' : 'break', lost: seen - combo, n: (change?.n ?? 0) + 1 })
+  }
+  const heat = comboHeat(combo)
+  // Inclinação que varia a cada subida, sem sorteio no render.
+  const tilt = ((combo * 37) % 13) - 6
+  return (
+    <div className="meter meter-mult" data-heat={heat} data-change={change?.kind} style={{ '--tilt': `${tilt}deg` } as React.CSSProperties}>
+      {heat > 0 && (
+        <span className="embers" aria-hidden="true">
+          {Array.from({ length: 4 + heat * 3 }, (_, i) => <i key={i} style={{ '--i': i, '--x': `${(i * 41) % 100}%` } as React.CSSProperties} />)}
+        </span>
+      )}
+      <dt>Combo <b key={`c${change?.n ?? 0}`} className="combo-num">{combo}</b></dt>
+      <dd key={`m${change?.n ?? 0}`} className={change?.kind === 'break' ? 'mult-break' : change ? 'mult-pop' : undefined}>{formatMult(mult)}</dd>
+      {change?.kind === 'break' && change.lost > 2 && <span key={`l${change.n}`} className="combo-lost" aria-hidden="true">-{change.lost}</span>}
+    </div>
+  )
+}
+
 function Hud({ session, onPause }: { session: Session; onPause: () => void }) {
   const snapshot = snapshotOf(session)
   const arcade = session.kind === 'arcade' ? arcadeSnapshotOf(session).arcade : null
@@ -148,10 +179,7 @@ function Hud({ session, onPause }: { session: Session; onPause: () => void }) {
         </div>
         {session.kind === 'arcade' && arcade
           ? (
-            <div className="meter meter-mult" data-hot={arcade.combo >= 4 || undefined}>
-              <dt>Combo {arcade.combo}</dt>
-              <dd key={arcade.combo} className="pop">{formatMult(multiplier(session.config, arcade.combo))}</dd>
-            </div>
+<ComboMeter combo={arcade.combo} mult={multiplier(session.config, arcade.combo)} />
           )
           : <div className="meter"><dt>Tempo</dt><dd><Clock /></dd></div>}
         <div className="meter">
@@ -235,7 +263,7 @@ function ArcadeBar({ session }: { session: ArcadeSession }) {
 function StuckBanner({ session, onRestart }: { session: Session; onRestart: () => void }) {
   const { table } = snapshotOf(session)
   if (session.status !== 'playing' || !isStuck(table)) return null
-  const undosLeft = session.kind !== 'arcade' || session.undos < undoLimit(session.run.perks)
+  const undosLeft = session.kind !== 'arcade' || session.undos < undoLimit(session.run)
   return (
     <div className="stuck" role="alert">
       <p>Não há mais jogadas nesta mesa.</p>
@@ -247,7 +275,7 @@ function StuckBanner({ session, onRestart }: { session: Session; onRestart: () =
 
 function Controls({ session, onOptions }: { session: Session; onOptions: () => void }) {
   const { table } = snapshotOf(session)
-  const left = session.kind === 'arcade' ? undoLimit(session.run.perks) - session.undos : null
+  const left = session.kind === 'arcade' ? undoLimit(session.run) - session.undos : null
   const dealError = validateDeal(table)
   return (
     <nav className="controls" aria-label="Ações da partida">

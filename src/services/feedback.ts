@@ -79,7 +79,7 @@ function perform(event: ArcadeEvent, comboLevel: number): void {
       useTally.getState().show(event, p.x, p.y)
       break
     }
-    case 'combo': if (!event.broken) play('combo', event.value); break
+    case 'combo': comboFx(event); break
     case 'power':
       play('power')
       { const p = event.column === undefined ? { x: innerWidth / 2, y: innerHeight * 0.4 } : columnPoint(event.column); webRing(p.x, p.y, color('--selected'), 240, 0.65) }
@@ -88,6 +88,41 @@ function perform(event: ArcadeEvent, comboLevel: number): void {
     case 'reward': play('reward'); useUi.getState().notify(`Poder novo: ${POWERS[event.power].name}`, 'reward'); break
     case 'objective': play('reward'); useUi.getState().notify('Objetivo cumprido: 3 moedas a mais', 'reward'); break
     case 'win': celebrate(); break
+  }
+}
+
+/** Centro do medidor de combo na tela. */
+function meterPoint(): { x: number; y: number } | null {
+  const rect = document.querySelector('.meter-mult')?.getBoundingClientRect()
+  return rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null
+}
+
+/** Combo: brasas no medidor, marcos a cada 5 e o estalo de quando quebra. */
+function comboFx(event: Extract<ArcadeEvent, { type: 'combo' }>): void {
+  const meter = meterPoint()
+  const fire = [color('--reward'), color('--danger'), '#fff6dc']
+  if (event.broken) {
+    play(event.previous >= 3 ? 'comboBreak' : 'lose')
+    if (event.previous >= 3 && meter) {
+      burst({ ...meter, count: 18, colors: [color('--danger'), '#6b6478', '#3a3346'], speed: 220, size: 7, life: 0.7, gravity: 900, angle: Math.PI / 2, spread: Math.PI * 1.4 })
+      floatText(meter.x, meter.y + 46, 'Combo perdido', color('--danger'), 20)
+    }
+    return
+  }
+  play('combo', event.value)
+  if (meter && event.value >= 4) {
+    burst({ ...meter, count: 4 + Math.min(16, event.value), colors: fire, speed: 160 + event.value * 8, size: 6, life: 0.6, gravity: -120, angle: -Math.PI / 2, spread: Math.PI * 0.9 })
+  }
+  if (event.value > 0 && event.value % 5 === 0) {
+    const layout = liveLayout()
+    const p = layout ? toScreen(layout.width / 2, layout.columnY + layout.cardH * 0.9) : { x: innerWidth / 2, y: innerHeight * 0.4 }
+    later(90, () => {
+      play('milestone', event.value / 5)
+      jolt()
+      webRing(p.x, p.y, color('--reward'), 260, 0.8)
+      burst({ ...p, count: 40, colors: fire, speed: 460, size: 10, life: 0.9, gravity: 420 })
+      floatText(p.x, p.y, `Combo ${event.value}!`, color('--reward'), Math.min(76, 44 + event.value * 1.6))
+    })
   }
 }
 

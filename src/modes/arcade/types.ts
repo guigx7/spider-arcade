@@ -7,6 +7,8 @@ export type PerkId =
   | 'rewinder' | 'hotStart' | 'forager' | 'kingsWeb' | 'highCeiling'
   | 'heavyBody' | 'venom' | 'patience' | 'trophy' | 'redWidow' | 'nightSpinner' | 'miser' | 'firstBite' | 'queenOfWebs'
 
+export type ArcadeDifficulty = 'easy' | 'normal' | 'hard'
+
 export type Rarity = 'common' | 'uncommon' | 'rare'
 
 export type ModifierId = 'none' | 'headwind' | 'thinLace' | 'darkNight' | 'doubleSilk' | 'rush' | 'openWindow' | 'eclipse'
@@ -29,7 +31,7 @@ export type ArcadeAction = CoreAction | PowerAction
 
 export type ArcadeEvent =
   | CoreEvent
-  | { readonly type: 'combo'; readonly value: number; readonly broken: boolean }
+  | { readonly type: 'combo'; readonly value: number; readonly broken: boolean; readonly previous: number }
   | { readonly type: 'power'; readonly power: PowerId; readonly column?: number }
   | { readonly type: 'reward'; readonly power: PowerId }
   | { readonly type: 'objective' }
@@ -114,6 +116,7 @@ export interface Earnings {
 
 export interface ArcadeRun {
   readonly seed: string
+  readonly difficulty: ArcadeDifficulty
   readonly round: number
   /** Em ordem: a conta de cada sequência passa por eles da esquerda para a direita. */
   readonly perks: readonly PerkId[]

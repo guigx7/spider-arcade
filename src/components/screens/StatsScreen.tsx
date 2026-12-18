@@ -1,4 +1,5 @@
 import type { SuitCount } from '../../game/types'
+import { DIFFICULTIES, DIFFICULTY_IDS } from '../../modes/arcade/catalog'
 import { dateKey } from '../../modes/daily'
 import { dailyStreak, useStats, type DifficultyStats } from '../../store/statsStore'
 import { useUi } from '../../store/uiStore'
@@ -22,7 +23,7 @@ const ROWS: readonly [string, (s: DifficultyStats) => string][] = [
 ]
 
 export function StatsScreen() {
-  const { classic, daily, arcade, clear } = useStats()
+  const { classic, daily, arcade, arcadeBy, clear } = useStats()
   const { ask, notify } = useUi.getState()
   const days = Object.values(daily)
   return (
@@ -58,6 +59,9 @@ export function StatsScreen() {
             <div><dt>Maior combo</dt><dd>{arcade.bestCombo}</dd></div>
             <div><dt>Corridas</dt><dd>{formatNumber(arcade.played)}</dd></div>
             <div><dt>Corridas vencidas</dt><dd>{formatNumber(arcade.cleared)}</dd></div>
+            {DIFFICULTY_IDS.map((d) => (
+              <div key={d}><dt>Melhor no {DIFFICULTIES[d].name}</dt><dd>{arcadeBy[d].played > 0 ? `${formatNumber(arcadeBy[d].bestScore)}, ${arcadeBy[d].cleared} ${arcadeBy[d].cleared === 1 ? 'vitória' : 'vitórias'}` : '—'}</dd></div>
+            ))}
           </dl>
         </section>
       </div>

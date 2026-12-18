@@ -1,5 +1,9 @@
 import { useState } from 'react'
-import { PERK_IDS, PERKS, POWER_IDS, POWERS, ROUNDS, PERK_SLOTS } from '../../modes/arcade/catalog'
+import { DIFFICULTIES, DIFFICULTY_IDS, PERK_IDS, PERKS, POWER_IDS, POWERS, ROUNDS, PERK_SLOTS } from '../../modes/arcade/catalog'
+import { roundSpec } from '../../modes/arcade/run'
+import type { ArcadeDifficulty } from '../../modes/arcade/types'
+import { load, save } from '../../services/storage'
+import { Segmented } from '../ui/Controls'
 import { loadRun } from '../../services/sessionStorage'
 import { useGame } from '../../store/gameStore'
 import { useStats } from '../../store/statsStore'
@@ -10,22 +14,35 @@ import { Button } from '../ui/Button'
 import { ScreenFrame } from '../ui/ScreenFrame'
 import { PixelIcon } from '../ui/PixelIcon'
 
+const lastDifficulty = (): ArcadeDifficulty => {
+  const raw = load('arcade:difficulty')
+  return typeof raw === 'string' && raw in DIFFICULTIES ? (raw as ArcadeDifficulty) : 'normal'
+}
 export function ArcadeScreen() {
-  const stats = useStats((s) => s.arcade)
+  const [difficulty, setDifficulty] = useState(lastDifficulty)
+  const stats = useStats((s) => s.arcadeBy[difficulty])
   const { navigate, ask } = useUi.getState()
   const [run] = useState(loadRun)
+  const choose = (d: ArcadeDifficulty) => { setDifficulty(d); save('arcade:difficulty', d) }
   const begin = () => {
     navigate('game', () => {
       if (run) useGame.getState().giveUpRun()
-      useGame.getState().startArcade()
+      useGame.getState().startArcade(undefined, difficulty)
     })
   }
   return (
     <ScreenFrame title="Arcade" lead="Bata a meta de pontos antes que os movimentos acabem. São oito rodadas, e perder uma encerra a corrida.">
       <div className="arcade-home">
         <section className="panel arcade-start">
-          <ol className="track" aria-label="Rodadas">
-            {ROUNDS.map((r, i) => (
+          <Segmented
+            label="Dificuldade"
+            value={difficulty}
+            onChange={choose}
+            options={DIFFICULTY_IDS.map((d) => ({ value: d, label: DIFFICULTIES[d].name }))}
+          />
+          <p className="note difficulty-note">{DIFFICULTIES[difficulty].text}</p>
+          <ol className="track" aria-label={`Rodadas no ${DIFFICULTIES[difficulty].name}`}>
+            {ROUNDS.map((_, i) => roundSpec(i + 1, difficulty)).map((r, i) => (
               <li key={i} data-state={run ? (i + 1 < run.round ? 'done' : i + 1 === run.round ? 'now' : 'next') : 'next'}>
                 <b>{i + 1}</b>
                 <span>{formatNumber(r.target)}</span>
@@ -36,7 +53,7 @@ export function ArcadeScreen() {
           <div className="actions">
             {run && (
               <Button tone="select" size="lg" icon={<PixelIcon name="play" />} onClick={() => { if (useGame.getState().resume('arcade')) navigate('game') }}>
-                Continuar corrida<small>Rodada {run.round}, {formatNumber(run.totalScore)} pontos</small>
+                Continuar corrida<small>{DIFFICULTIES[run.difficulty].name}, rodada {run.round}, {formatNumber(run.totalScore)} pontos</small>
               </Button>
             )}
             <Button
@@ -48,7 +65,7 @@ export function ArcadeScreen() {
                 else begin()
               }}
             >
-              Nova corrida<small>Começa com um poder sorteado</small>
+              Nova corrida<small>{DIFFICULTIES[difficulty].name}, {DIFFICULTIES[difficulty].starterPowers === 1 ? 'um poder sorteado' : `${DIFFICULTIES[difficulty].starterPowers} poderes sorteados`}</small>
             </Button>
           </div>
           <dl className="facts">

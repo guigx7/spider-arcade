@@ -5,8 +5,8 @@ import { createHistory, present, push, replay } from '../../game/history.ts'
 import { findViolations } from '../../game/invariants.ts'
 import { cards, show, table } from '../../game/__tests__/helpers.ts'
 import { MODIFIERS, PERK_IDS, PERK_SLOTS, RUN_CHIPS, TOTAL_ROUNDS } from '../arcade/catalog.ts'
-import { arcadeMode, canUsePower, multiplier, objectiveProgress, powerTargets, tallyRun } from '../arcade/mode.ts'
-import { buy, canBuy, earned, finishRound, leaveShop, reroll, rerollPrice, roundConfig, sell, sellPrice, shift, startRun } from '../arcade/run.ts'
+import { arcadeMode, canUsePower, undoLimit, multiplier, objectiveProgress, powerTargets, tallyRun } from '../arcade/mode.ts'
+import { buy, canBuy, earned, roundSpec, finishRound, leaveShop, reroll, rerollPrice, roundConfig, sell, sellPrice, shift, startRun } from '../arcade/run.ts'
 import type { ArcadeAction, ArcadeRoundConfig, ArcadeSnapshot, ArcadeState } from '../arcade/types.ts'
 import { dailyConfig, dateKey } from '../daily.ts'
 
@@ -171,13 +171,30 @@ describe('arcade: corrida', () => {
     run = sell(run, 0)
     expect(run.coins).toBe(coins + sellPrice(b ?? 'venom'))
     const before = items()
-    const price = run.shop ? rerollPrice(run.shop) : 0
+    const price = run.shop ? rerollPrice(run.shop, run.difficulty) : 0
     run = reroll(run)
     expect(items()).not.toEqual(before)
-    expect(run.shop && rerollPrice(run.shop)).toBe(price + 1)
+    expect(run.shop && rerollPrice(run.shop, run.difficulty)).toBe(price + 1)
     const full = { ...run, perks: PERK_IDS.slice(0, PERK_SLOTS) }
     expect(canBuy(full, items().findIndex((it) => it.kind === 'perk'))).not.toBeNull()
     expect(leaveShop(run).round).toBe(2)
+  })
+
+  it('dificuldades mudam metas, movimentos, loja e desfazer', () => {
+    const easy = startRun('D', 'easy')
+    const hard = startRun('D', 'hard')
+    expect(easy.powers).toHaveLength(2)
+    expect(hard.coins).toBeLessThan(startRun('D').coins)
+    expect(roundSpec(4, 'hard').target).toBeGreaterThan(roundSpec(4, 'normal').target)
+    expect(roundSpec(4, 'easy').target).toBeLessThan(roundSpec(4, 'normal').target)
+    expect(roundSpec(1, 'hard').moveLimit).toBeLessThan(roundSpec(1, 'easy').moveLimit)
+    expect(roundConfig(hard).modifier).not.toBe('none')
+    expect(roundConfig(easy).modifier).toBe('none')
+    expect(undoLimit(hard)).toBeLessThan(undoLimit(easy))
+    const shopOf = (run: typeof easy) => finishRound(run, roundConfig(run), arcadeMode.init(roundConfig(run)), true)
+    const [e, h] = [shopOf(easy), shopOf(hard)]
+    expect(h.shop && rerollPrice(h.shop, 'hard')).toBe((e.shop && rerollPrice(e.shop, 'easy') || 0) + 1)
+    expect(h.shop?.items.every((it) => it.price > 3)).toBe(true)
   })
 
   it('a conta da sequência passa pelos talentos na ordem da fileira', () => {

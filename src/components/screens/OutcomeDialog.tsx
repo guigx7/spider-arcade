@@ -89,7 +89,7 @@ function RunEnd({ outcome, onQuit }: { outcome: Extract<Outcome, { kind: 'arcade
       </dl>
       {!cleared && <p className="note">Os movimentos acabaram antes da meta.</p>}
       <div className="stack">
-        <Button tone="primary" size="lg" data-autofocus onClick={() => { navigate('game', () => { useGame.getState().startArcade() }) }}>Nova corrida</Button>
+        <Button tone="primary" size="lg" data-autofocus onClick={() => { navigate('game', () => { useGame.getState().startArcade(undefined, run.difficulty) }) }}>Nova corrida</Button>
         <Button onClick={onQuit}>Menu</Button>
       </div>
     </Dialog>

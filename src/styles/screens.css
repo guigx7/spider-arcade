@@ -363,3 +363,5 @@ kbd { font-family: var(--ui); font-weight: 700; font-size: 0.9rem; padding: 0.15
 @keyframes tally-step { from { opacity: 0; translate: 0 10px; scale: 0.6; } }
 @keyframes tally-total { from { scale: 0.3; opacity: 0; } 60% { scale: 1.25; } }
 @media (prefers-reduced-motion: reduce) { .run-tally, .run-tally-box, .run-tally-steps li, .run-tally-total { animation: none; } }
+.arcade-start .setting { margin: 0; }
+.difficulty-note { margin-top: -0.8rem; }

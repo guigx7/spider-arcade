@@ -2,7 +2,7 @@ import { replay } from '../game/history.ts'
 import type { CoreAction, SuitCount } from '../game/types.ts'
 import { arcadeMode } from '../modes/arcade/mode.ts'
 import { roundConfig } from '../modes/arcade/run.ts'
-import { PERK_SLOTS, PERKS, POWERS, TOTAL_ROUNDS } from '../modes/arcade/catalog.ts'
+import { DIFFICULTIES, PERK_SLOTS, PERKS, POWERS, TOTAL_ROUNDS } from '../modes/arcade/catalog.ts'
 import type { ArcadeAction, ArcadeRun, ShopItem } from '../modes/arcade/types.ts'
 import { classicMode } from '../modes/classic.ts'
 import { dailyConfig, isDateKey } from '../modes/daily.ts'
@@ -110,11 +110,13 @@ const isItem = (o: unknown): o is ShopItem =>
 const isShop = (s: unknown): boolean =>
   isRecord(s) && Number.isInteger(s['rerolls']) && Array.isArray(s['items']) && s['items'].every(isItem)
 
-function readRun(raw: unknown): ArcadeRun | null {
-  if (!isRecord(raw)) return null
+function readRun(input: unknown): ArcadeRun | null {
+  if (!isRecord(input)) return null
+  // Corridas de antes das dificuldades eram todas normais.
+  const raw = { difficulty: 'normal', ...input }
   const r = raw as Partial<Record<keyof ArcadeRun, unknown>>
   const ids = (v: unknown, table: object) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x in table)
-  const ok = typeof r.seed === 'string'
+  const ok = typeof r.seed === 'string' && typeof r.difficulty === 'string' && r.difficulty in DIFFICULTIES
     && Number.isInteger(r.round) && (r.round as number) >= 1 && (r.round as number) <= TOTAL_ROUNDS
     && ids(r.perks, PERKS) && ids(r.powers, POWERS) && (r.perks as unknown[]).length <= PERK_SLOTS
     && [r.coins, r.totalScore, r.bestCombo, r.runsCompleted].every((n) => typeof n === 'number' && n >= 0)
