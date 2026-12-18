@@ -12,10 +12,10 @@
   & .star { font-size: 3rem; line-height: 1; color: color-mix(in srgb, var(--muted) 45%, transparent); opacity: 0; scale: 0.2; text-shadow: 0 4px 0 rgb(0 0 0 / 0.35); }
   & small { font-size: 0.78rem; color: var(--muted); opacity: 0; transition: opacity 300ms; }
   & li[data-on] { & .star { opacity: 1; scale: 1; animation: star-drop 520ms cubic-bezier(0.25, 1.8, 0.45, 1); } & small { opacity: 1; } }
-  & li[data-earned][data-on] { & .star { color: var(--reward); text-shadow: 0 4px 0 rgb(0 0 0 / 0.35), 0 0 18px color-mix(in srgb, var(--reward) 70%, transparent); animation: star-drop 520ms cubic-bezier(0.25, 1.8, 0.45, 1), star-shine 2.4s ease-in-out 600ms infinite; } & small { color: var(--reward); } }
+  & li[data-earned][data-on] { & .star { color: var(--reward); text-shadow: 0 4px 0 rgb(0 0 0 / 0.35), 2px 0 0 var(--reward-deep, #8a5a12), -2px 0 0 var(--reward-deep, #8a5a12); animation: star-drop 520ms cubic-bezier(0.25, 1.8, 0.45, 1), star-shine 1.8s steps(1) 600ms infinite; } & small { color: var(--reward); } }
 }
 @keyframes star-drop { from { scale: 3; rotate: -40deg; opacity: 0; translate: 0 -40px; } 60% { scale: 0.85; rotate: 6deg; opacity: 1; } }
-@keyframes star-shine { 50% { filter: brightness(1.35); scale: 1.06; } }
+@keyframes star-shine { 0%, 85% { color: var(--reward); } 90% { color: #fff6dc; } }
 
 /* Carimbo de recorde: cai torto e pesado. */
 .record-stamp { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.9rem; border: 3px solid var(--reward); border-radius: 6px;
@@ -36,9 +36,9 @@
   & .xp-level { font-family: var(--display); font-size: 1.05rem; color: var(--selected); }
   & .xp-gain { font-family: var(--display); font-size: 1rem; color: var(--primary); }
   & .xp-bar { position: relative; height: 12px; border-radius: 6px; background: rgb(0 0 0 / 0.35); border: 2px solid var(--line); overflow: hidden;
-    & i { position: absolute; inset: 0; transform-origin: 0 50%; scale: var(--from) 1; background: linear-gradient(90deg, var(--selected), var(--primary)); box-shadow: 0 0 10px var(--primary); }
+    & i { position: absolute; inset: 0; transform-origin: 0 50%; scale: var(--from) 1; background: repeating-linear-gradient(90deg, var(--primary) 0 10px, color-mix(in srgb, var(--primary) 70%, black) 10px 12px); }
   }
-  &[data-on] .xp-bar i { scale: var(--to) 1; transition: scale 1.1s cubic-bezier(0.3, 0.8, 0.3, 1) 150ms; }
+  &[data-on] .xp-bar i { scale: var(--to) 1; transition: scale 1.1s steps(12) 150ms; }
 }
 
 /* Subiu de nível: o baralho ganho vira na frente do jogador. */
@@ -66,9 +66,9 @@
 /* Selo de conquista que desce do topo no meio da partida. */
 .achievement-toast { position: fixed; z-index: 120; left: 50%; top: 14px; translate: -50% 0; display: grid; grid-template-columns: auto 1fr; column-gap: 0.7rem; align-items: center;
   padding: 0.55rem 1.1rem 0.6rem 0.8rem; border-radius: 10px; background: var(--panel); border: 3px solid var(--reward); pointer-events: none;
-  box-shadow: 0 6px 0 rgb(0 0 0 / 0.4), 0 0 24px color-mix(in srgb, var(--reward) 45%, transparent);
+  box-shadow: 0 6px 0 rgb(0 0 0 / 0.4), 0 0 0 3px rgb(0 0 0 / 0.5);
   animation: toast-drop 520ms cubic-bezier(0.25, 1.7, 0.45, 1), toast-up 360ms ease-in 2.5s forwards;
-  & svg { grid-row: span 2; width: 30px; color: var(--reward); animation: star-shine 1.2s ease-in-out infinite; }
+  & svg { grid-row: span 2; width: 30px; color: var(--reward); animation: star-shine 1.2s steps(1) infinite; }
   & small { font-size: 0.72rem; color: var(--reward); font-weight: 700; }
   & b { font-family: var(--display); font-size: 1.15rem; line-height: 1.1; }
   & span { grid-column: 2; font-size: 0.8rem; color: var(--muted); }
