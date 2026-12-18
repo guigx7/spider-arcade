@@ -1,12 +1,13 @@
+import { FrameFire } from '../fx/FrameFire'
 import { AnimatePresence } from 'motion/react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useGameKeys } from '../../hooks/useGameKeys'
 import { isStuck } from '../../game/hints'
 import { canRedo, canUndo } from '../../game/history'
 import { validateDeal } from '../../game/rules'
 import { BOSSES, COINS, MODIFIERS, objectiveText, PERK_SLOTS, PERKS, POWERS, TOTAL_ROUNDS } from '../../modes/arcade/catalog'
 import { multiplier, objectiveProgress, powerSlots, undoLimit } from '../../modes/arcade/mode'
-import { started, useGame } from '../../store/gameStore'
+import { started, undoLeft, useGame } from '../../store/gameStore'
 import { castPower, deal, hint, redoMove, undoMove } from '../../store/interactions'
 import { arcadeSnapshotOf, snapshotOf, type ArcadeSession, type Session } from '../../store/session'
 import { useBoard } from '../../store/boardStore'
@@ -71,12 +72,12 @@ export function GameScreen() {
   if (!session) return null
   return (
     <>
-      <div className="heat-edge" aria-hidden="true" />
       <main className="game" data-mode={session.kind} inert={paused || showOutcome || choosing}>
         <Hud session={session} onPause={() => { openOverlay('pause') }} />
         {session.kind === 'arcade' && <ArcadeBar session={session} />}
         <Board key={session.id} session={session} />
-        <StuckBanner session={session} onRestart={askRestart} />
+        <FrameFire key={`fire-${session.id}`} />
+        <StuckBanner session={session} />
         <Controls session={session} onOptions={() => { openOverlay('settings') }} />
       </main>
       <AnimatePresence>
@@ -297,15 +298,18 @@ function ArcadeBar({ session }: { session: ArcadeSession }) {
   )
 }
 
-function StuckBanner({ session, onRestart }: { session: Session; onRestart: () => void }) {
+/** Mesa sem saída: oferece voltar jogadas, ou encerrar. Sem desfazer, a partida acaba sozinha. */
+function StuckBanner({ session }: { session: Session }) {
   const { table } = snapshotOf(session)
-  if (session.status !== 'playing' || !isStuck(table)) return null
-  const undosLeft = session.kind !== 'arcade' || session.undos < undoLimit(session.run, session.config.boss)
+  const stuck = useMemo(() => isStuck(table), [table])
+  if (session.status !== 'playing' || !stuck || !undoLeft(session)) return null
   return (
     <div className="stuck" role="alert">
-      <p>Não há mais jogadas nesta mesa.</p>
-      {undosLeft && canUndo<unknown, unknown>(session.history) && <Button size="sm" tone="select" silent onClick={undoMove}>Desfazer</Button>}
-      <Button size="sm" tone="reward" onClick={onRestart}>{session.kind === 'arcade' ? 'Outra corrida' : 'Recomeçar'}</Button>
+      <p><b>Acabou por aqui.</b> Nenhuma jogada vira carta nem fecha sequência. Volte jogadas para tentar outro caminho.</p>
+      <div className="stuck-actions">
+        <Button size="sm" tone="select" silent icon={<PixelIcon name="undo" />} onClick={undoMove}>Desfazer</Button>
+        <Button size="sm" tone="danger" onClick={() => { useGame.getState().endStuck() }}>{session.kind === 'arcade' ? 'Encerrar corrida' : 'Encerrar partida'}</Button>
+      </div>
     </div>
   )
 }

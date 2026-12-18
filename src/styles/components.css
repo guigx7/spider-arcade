@@ -21,7 +21,7 @@
   & svg { width: 24px; height: 24px; flex: none; }
   & .btn-label { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: 0.4rem; }
   &[data-tone='quiet'] { --shine: 88%; }
-  @media (hover: hover) { &:hover:not(:disabled) { translate: 0 -3px; --edge: color-mix(in srgb, var(--accent, var(--primary)) 80%, white); animation: btn-wiggle 380ms cubic-bezier(0.3, 1.6, 0.5, 1); & svg { animation: icon-hop 360ms steps(6); } } }
+  @media (hover: hover) { &:hover:not(:disabled) { translate: 0 -3px; --edge: color-mix(in srgb, var(--accent, var(--primary)) 80%, white); } }
   &:active:not(:disabled) { translate: 0 var(--depth); transition-duration: 30ms; filter: none; &::before { bottom: 0; background: var(--edge); } }
   &:disabled { cursor: not-allowed; opacity: 0.45; }
   &[data-tone='primary'] { --accent: var(--primary); --side: var(--primary-deep); }
@@ -37,13 +37,7 @@
   &[data-size='sm'] { min-height: 40px; padding: 0.3rem 0.9rem; font-size: 0.875rem; --depth: 4px; }
   &[data-size='lg'] { min-height: 60px; font-family: var(--display); font-size: 1.5rem; font-weight: 600; }
 }
-/* A ação principal de cada tela respira, como quem chama para jogar. */
-.btn[data-size='lg'][data-tone='primary']:not(:disabled) { animation: btn-breathe 2.2s ease-in-out infinite; }
-@media (hover: hover) { .btn[data-size='lg'][data-tone='primary']:hover:not(:disabled) { animation: btn-wiggle 380ms cubic-bezier(0.3, 1.6, 0.5, 1); } }
-@keyframes btn-wiggle { 25% { rotate: -2.5deg; scale: 1.05; } 55% { rotate: 1.8deg; } 80% { rotate: -0.6deg; } }
-@keyframes btn-breathe { 0%, 100% { scale: 1; } 50% { scale: 1.035; filter: drop-shadow(0 3px 0 rgb(5 4 14 / 0.42)) drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 55%, transparent)); } }
 :root[data-motion='reduced'] .btn { animation: none !important; }
-@keyframes icon-hop { 40% { transform: translateY(-4px); } 70% { transform: translateY(1px); } }
 
 /* Placa: bloco aceso com o ícone, título na fonte do jogo. Apontar faz a cor tomar a placa inteira. */
 .btn[data-plate] {
@@ -145,7 +139,7 @@
 .dialog {
   --accent: var(--primary);
   width: min(100%, 410px); padding: 1.5rem; border-radius: 12px; background: var(--panel); border: 3px solid var(--accent);
-  box-shadow: 0 10px 0 rgb(0 0 0 / 0.45), 0 0 60px color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 0 10px 0 rgb(0 0 0 / 0.45);
   &[data-wide] { width: min(100%, 900px); }
   &[data-tone='reward'] { --accent: var(--reward); }
   &[data-tone='danger'] { --accent: var(--danger); }
@@ -176,17 +170,6 @@
 .pop { animation: pop 220ms cubic-bezier(0.3, 1.6, 0.6, 1); }
 @keyframes pop { from { transform: scale(1.45); } }
 
-/* ---------- Diálogos ganham vida ----------
- * O título cai com tranco, e o conteúdo entra em cascata, peça por peça. */
-.dialog > h2 { animation: title-slam 520ms cubic-bezier(0.25, 1.8, 0.45, 1) 60ms both; transform-origin: 20% 60%; }
-.dialog > :not(h2), .dialog-scroll > * { animation: dialog-rise 420ms cubic-bezier(0.3, 1.5, 0.5, 1) both; }
-.dialog > :nth-child(2), .dialog-scroll > :nth-child(1) { animation-delay: 120ms; }
-.dialog > :nth-child(3), .dialog-scroll > :nth-child(2) { animation-delay: 180ms; }
-.dialog > :nth-child(4), .dialog-scroll > :nth-child(3) { animation-delay: 240ms; }
-.dialog > :nth-child(5), .dialog-scroll > :nth-child(4) { animation-delay: 300ms; }
-.dialog > :nth-child(n + 6), .dialog-scroll > :nth-child(n + 5) { animation-delay: 360ms; }
-.dialog[data-tone='reward'] > h2 { text-shadow: 0 4px 0 var(--reward-deep), 0 0 26px color-mix(in srgb, var(--reward) 55%, transparent); }
-.dialog[data-tone='danger'] > h2 { text-shadow: 0 4px 0 var(--danger-deep), 0 0 26px color-mix(in srgb, var(--danger) 45%, transparent); }
-@keyframes title-slam { 0% { opacity: 0; scale: 2.2; rotate: -6deg; } 55% { opacity: 1; scale: 0.92; rotate: 1.5deg; } 100% { scale: 1; rotate: 0deg; } }
-@keyframes dialog-rise { from { opacity: 0; translate: 0 18px; } }
-:root[data-motion='reduced'] :is(.dialog > *, .dialog-scroll > *) { animation: none !important; }
+/* Títulos com sombra sólida em pixel, sem brilho difuso. */
+.dialog[data-tone='reward'] > h2 { text-shadow: 0 4px 0 var(--reward-deep); }
+.dialog[data-tone='danger'] > h2 { text-shadow: 0 4px 0 var(--danger-deep); }

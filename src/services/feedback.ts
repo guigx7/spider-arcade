@@ -314,7 +314,7 @@ export function startFeedback(): () => void {
         })
         break
       case 'ghost': later(signal.at, () => { ghostFx(signal.run, signal.diff) }); break
-      case 'round-lost': later(350, () => { play('defeat'); useBanner.getState().show('Sem movimentos', 'danger', 'Fim da corrida', true) }); break
+      case 'round-lost': later(350, () => { play('defeat'); useBanner.getState().show('Sem movimentos', 'danger', useGame.getState().session?.kind === 'arcade' ? 'Fim da corrida' : 'Fim de jogo', true) }); break
     }
   })
   // A trilha ganha camadas conforme as sequências acendem; fora da mesa, volta ao básico.

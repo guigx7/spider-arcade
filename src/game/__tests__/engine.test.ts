@@ -218,4 +218,16 @@ describe('dicas', () => {
     expect(isStuck(t)).toBe(true)
     expect(getHints(t)).toEqual([{ kind: 'none' }])
   })
+
+  it('trata como travada a mesa em que só dá para mexer sem ganhar nada', () => {
+    // Um 5♠ que vai e volta entre dois 6 de outro naipe não vira carta nem fecha sequência.
+    const t = table(['6h', '6d 5s', 'Ks', 'Ks', 'Ks', 'Ks', 'Ks', 'Ks', 'Ks', 'Ks'])
+    expect(legalMoves(t).length).toBeGreaterThan(0)
+    expect(isStuck(t)).toBe(true)
+  })
+
+  it('não trava se uma jogada ainda vira carta', () => {
+    const t = table(['6h', '#2c 5s', 'Ks', 'Ks', 'Ks', 'Ks', 'Ks', 'Ks', 'Ks', 'Ks'])
+    expect(isStuck(t)).toBe(false)
+  })
 })

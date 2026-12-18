@@ -16,12 +16,15 @@ import { BANNER_MS } from './bannerStore.ts'
 import { arcadeSnapshotOf, snapshotOf, type Session, type SessionKind } from './session.ts'
 import { dailyStreak, useStats, type GameResult, type Records } from './statsStore.ts'
 import { readMoments } from '../game/moments.ts'
+import { isStuck } from '../game/hints.ts'
 import { starsFor, winAchievements, XP_ARCADE_ROUND, XP_STAR, XP_WIN, type Star } from '../modes/progress.ts'
 import { useProgress, type Award } from './progressStore.ts'
 
 export type Outcome =
   | { readonly kind: 'solitaire'; readonly result: GameResult; readonly records: Records; readonly stars: readonly Star[]; readonly award: Award; readonly dailyStreak: number | null }
-  | { readonly kind: 'arcade'; readonly run: ArcadeRun; readonly roundScore: number; readonly best: boolean; readonly previousBest: number; readonly unlocked?: number | null }
+  | { readonly kind: 'arcade'; readonly run: ArcadeRun; readonly roundScore: number; readonly best: boolean; readonly previousBest: number; readonly unlocked?: number | null; readonly stuck?: boolean }
+  /** Partida clássica encerrada porque a mesa travou. */
+  | { readonly kind: 'stuck'; readonly result: GameResult }
 
 interface GameStore {
   readonly session: Session | null
@@ -48,6 +51,8 @@ interface GameStore {
   /** Ações da loja entre rodadas. */
   shop(action: ShopAction): void
   giveUpRun(): void
+  /** Encerra a partida de mesa travada: no Clássico conta derrota; no Arcade, perde a rodada. */
+  endStuck(): void
   leave(): void
 }
 
@@ -66,6 +71,10 @@ function resultOf(session: Session, elapsed: number, won: boolean): GameResult {
 }
 
 export const started = (session: Session): boolean => session.history.actions.length > 0
+
+/** Ainda dá para desfazer: há jogada para voltar e, no Arcade, sobra desfazer. */
+export const undoLeft = (session: Session): boolean =>
+  canUndo<unknown, unknown>(session.history) && (session.kind !== 'arcade' || session.undos < undoLimit(session.run, session.config.boss))
 
 /** Uma partida clássica trocada por outra conta como derrota, se chegou a ser jogada. */
 function closeAbandonedClassic(): void {
@@ -270,6 +279,11 @@ export const useGame = create<GameStore>()((set, get) => {
       } else {
         set({ session: step.session })
         saveSession(step.session, elapsed)
+        // Mesa travada e sem desfazer: a partida acaba de vez, depois que as cartas assentam.
+        if (isStuck(after) && !undoLeft(step.session)) {
+          const id = step.session.id
+          setTimeout(() => { if (get().session?.id === id) get().endStuck() }, timeline.end + 500)
+        }
       }
       emit({ type: 'timeline', timeline, cause: 'action' })
       if (session.kind !== 'arcade') readPlay(session, before, after, step.events, timeline, elapsed)
@@ -316,6 +330,25 @@ export const useGame = create<GameStore>()((set, get) => {
       if (run) useStats.getState().recordArcade({ ...run, phase: 'lost' })
       clearSession('arcade')
       set({ session: null, outcome: null })
+    },
+    endStuck() {
+      const { session, elapsed } = get()
+      if (!session || session.status !== 'playing') return
+      const ended = { ...session, status: 'lost' } as Session
+      const delay = currentPace().scale > 0 ? BANNER_MS - 250 : 0
+      if (session.kind === 'arcade') {
+        const outcome = conclude(ended, elapsed)
+        set({ session: ended, outcome: outcome.kind === 'arcade' ? { ...outcome, stuck: true } : outcome, outcomeDelay: delay })
+      } else {
+        const result = resultOf(session, elapsed, false)
+        if (session.kind === 'daily') useStats.getState().recordDaily(session.date, session.config.suits, result)
+        else useStats.getState().recordClassic(session.config.suits, result)
+        clearSession(session.kind)
+        set({ session: ended, outcome: { kind: 'stuck', result }, outcomeDelay: delay })
+      }
+      // A mesa esfria: o fogo da moldura apaga com o fim.
+      useBoard.getState().patch({ rhythm: 0 })
+      emit({ type: 'round-lost' })
     },
     leave() {
       get().persist()

@@ -1,4 +1,4 @@
-import { canDrop, completeRunStart, legalMoves, linksTo, validateDeal } from './rules.ts'
+import { canDrop, completeRunStart, legalMoves, linksTo, moveCards, validateDeal } from './rules.ts'
 import type { Card, Column, MoveAction, TableState } from './types.ts'
 
 export type Hint = { readonly kind: 'move'; readonly move: MoveAction } | { readonly kind: 'deal' } | { readonly kind: 'none' }
@@ -64,6 +64,34 @@ export function bestTarget(table: TableState, from: number, index: number): numb
   return (best as { to: number; value: number } | null)?.to ?? null
 }
 
-/** Não há jogada nem distribuição possível: só resta desfazer ou recomeçar. */
-export const isStuck = (table: TableState): boolean =>
-  validateDeal(table) !== null && legalMoves(table).length === 0
+const hidden = (table: TableState): number => table.columns.reduce((n, c) => n + c.filter((k) => !k.faceUp).length, 0)
+const keyOf = (table: TableState): string => table.columns.map((c) => c.map((k) => k.id).join(',')).join('|')
+
+/**
+ * Fim da linha: nenhuma sequência de jogadas leva a progresso. Com cartas no
+ * monte sempre dá para distribuir (uma coluna vazia aceita qualquer carta);
+ * sem monte, procura entre as mesas alcançáveis uma que vire carta ou feche
+ * sequência. Mexer cartas para lá e para cá sem isso não conta como saída.
+ * Com busca grande demais para decidir, considera que ainda há jogo.
+ */
+export function isStuck(table: TableState, limit = 4000): boolean {
+  if (validateDeal(table) === null || table.stock.length > 0) return false
+  const down = hidden(table), runs = table.completed.length
+  const seen = new Set([keyOf(table)])
+  const queue: TableState[] = [table]
+  while (queue.length > 0) {
+    const now = queue.shift() as TableState
+    for (const move of legalMoves(now)) {
+      const r = moveCards(now, move)
+      if (!r.ok) continue
+      const next = r.state
+      if (next.completed.length > runs || hidden(next) < down) return false
+      const key = keyOf(next)
+      if (seen.has(key)) continue
+      if (seen.size >= limit) return false
+      seen.add(key)
+      queue.push(next)
+    }
+  }
+  return true
+}
