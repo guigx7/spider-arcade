@@ -19,7 +19,7 @@ function describe(kind: SessionKind): string | null {
   const saved = loadSession(kind)
   if (!saved) {
     const run = kind === 'arcade' ? loadRun() : null
-    return run ? `Arcade, escolha da rodada ${run.round}` : null
+    return run ? `Arcade, loja da rodada ${run.round}` : null
   }
   const { session, elapsed } = saved
   if (session.kind === 'arcade') return `Arcade, rodada ${session.run.round}`

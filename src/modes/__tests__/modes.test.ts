@@ -4,15 +4,15 @@ import { dealTable } from '../../game/deck.ts'
 import { createHistory, present, push, replay } from '../../game/history.ts'
 import { findViolations } from '../../game/invariants.ts'
 import { cards, show, table } from '../../game/__tests__/helpers.ts'
-import { MODIFIERS, PERK_IDS, TOTAL_ROUNDS } from '../arcade/catalog.ts'
-import { arcadeMode, canUsePower, multiplier, objectiveProgress, powerTargets } from '../arcade/mode.ts'
-import { chooseReward, finishRound, roundConfig, startRun } from '../arcade/run.ts'
+import { MODIFIERS, PERK_IDS, PERK_SLOTS, RUN_CHIPS, TOTAL_ROUNDS } from '../arcade/catalog.ts'
+import { arcadeMode, canUsePower, multiplier, objectiveProgress, powerTargets, tallyRun } from '../arcade/mode.ts'
+import { buy, canBuy, earned, finishRound, leaveShop, reroll, rerollPrice, roundConfig, sell, sellPrice, shift, startRun } from '../arcade/run.ts'
 import type { ArcadeAction, ArcadeRoundConfig, ArcadeSnapshot, ArcadeState } from '../arcade/types.ts'
 import { dailyConfig, dateKey } from '../daily.ts'
 
 const base: ArcadeRoundConfig = {
   seed: 't', round: 1, suits: 1, target: 100000, moveLimit: 50, modifier: 'none',
-  objective: { id: 'combo', goal: 3 }, perks: [], powers: [],
+  objective: { id: 'combo', goal: 3 }, perks: [], powers: [], runsBefore: 0, coins: 0,
 }
 const snap = (columns: string[], over: Partial<ArcadeState> = {}, config = base): ArcadeSnapshot => {
   const s = arcadeMode.init(config)
@@ -129,9 +129,12 @@ describe('arcade: corrida', () => {
       expect(roundConfig(run)).toEqual(config)
       seen.push(config.modifier)
       run = finishRound(run, config, arcadeMode.init(config), true)
-      if (run.phase === 'reward') {
-        expect(run.offers).toHaveLength(3)
-        while (run.phase === 'reward') run = chooseReward(run, 0)
+      if (run.phase === 'shop') {
+        expect(run.shop?.items).toHaveLength(5)
+        const shopping = run
+        const perk = shopping.shop?.items.findIndex((it, i) => it.kind === 'perk' && canBuy(shopping, i) === null) ?? -1
+        if (perk >= 0) run = buy(run, perk)
+        run = leaveShop(run)
       }
     }
     expect(run.phase).toBe('cleared')
@@ -141,18 +144,59 @@ describe('arcade: corrida', () => {
     expect(new Set(run.perks).size).toBe(run.perks.length)
   })
 
-  it('objetivo cumprido dá duas escolhas; derrota encerra', () => {
+  it('objetivo cumprido rende moedas a mais; derrota encerra', () => {
     const run = startRun('R2')
     const config = { ...roundConfig(run), objective: { id: 'combo', goal: 3 } as const }
     const final = snap(['8s'], { bestCombo: 3 }, config)
     expect(objectiveProgress(config, final).done).toBe(true)
-    expect(finishRound(run, config, final, true).picksLeft).toBe(2)
+    const shop = finishRound(run, config, final, true)
+    expect(shop.phase).toBe('shop')
+    expect(shop.earnings?.objective).toBe(3)
+    expect(shop.earnings && shop.coins - run.coins).toBe(shop.earnings && earned(shop.earnings))
     expect(finishRound(run, config, final, false).phase).toBe('lost')
+  })
+
+  it('loja: compra, vende, reordena e troca o estoque com preço crescente', () => {
+    const first = startRun('LOJA')
+    let run = { ...finishRound(first, roundConfig(first), arcadeMode.init(roundConfig(first)), true), coins: 40 }
+    const items = () => run.shop?.items ?? []
+    const perks = items().flatMap((it, i) => (it.kind === 'perk' ? [i] : []))
+    for (const i of perks) run = buy(run, i)
+    expect(run.perks).toHaveLength(perks.length)
+    expect(canBuy(run, perks[0] ?? 0)).toBe('sold')
+    const [a, b] = run.perks
+    run = shift(run, 0, 1)
+    expect(run.perks.slice(0, 2)).toEqual([b, a])
+    const coins = run.coins
+    run = sell(run, 0)
+    expect(run.coins).toBe(coins + sellPrice(b ?? 'venom'))
+    const before = items()
+    const price = run.shop ? rerollPrice(run.shop) : 0
+    run = reroll(run)
+    expect(items()).not.toEqual(before)
+    expect(run.shop && rerollPrice(run.shop)).toBe(price + 1)
+    const full = { ...run, perks: PERK_IDS.slice(0, PERK_SLOTS) }
+    expect(canBuy(full, items().findIndex((it) => it.kind === 'perk'))).not.toBeNull()
+    expect(leaveShop(run).round).toBe(2)
+  })
+
+  it('a conta da sequência passa pelos talentos na ordem da fileira', () => {
+    const ctx = { suit: 'hearts' as const, movesLeft: 10, before: 3, firstOfRound: false }
+    const plain = tallyRun(base, 0, false, 0, ctx)
+    expect(plain.total).toBe(RUN_CHIPS)
+    const addFirst = tallyRun({ ...base, perks: ['venom', 'redWidow'] }, 0, false, 0, ctx)
+    const timesFirst = tallyRun({ ...base, perks: ['redWidow', 'venom'] }, 0, false, 0, ctx)
+    expect(addFirst.total).toBe(RUN_CHIPS * (1 + 5) * 2)
+    expect(timesFirst.total).toBe(RUN_CHIPS * (1 * 2 + 5))
+    expect(addFirst.steps.map((s) => s.source)).toEqual(['venom', 'redWidow'])
+    const grown = tallyRun({ ...base, perks: ['trophy', 'nightSpinner', 'heavyBody'] }, 4, false, 0, ctx)
+    expect(grown.steps.map((s) => s.source)).toEqual(['trophy', 'heavyBody'])
+    expect(grown.total).toBe((RUN_CHIPS + 120) * (2 + 3))
   })
 
   it('toda combinação de modificador sobrevive a uma partida e ao replay', () => {
     for (const modifier of Object.keys(MODIFIERS) as (keyof typeof MODIFIERS)[]) {
-      const config: ArcadeRoundConfig = { ...base, seed: `m-${modifier}`, suits: 2, modifier, perks: PERK_IDS, powers: ['lantern', 'comb', 'dye'] }
+      const config: ArcadeRoundConfig = { ...base, seed: `m-${modifier}`, suits: 2, modifier, perks: PERK_IDS, powers: ['lantern', 'comb', 'dye'], runsBefore: 4, coins: 9 }
       const bot = createBot()
       let h = createHistory<ArcadeSnapshot, ArcadeAction>(arcadeMode.init(config))
       for (let i = 0; i < 300; i++) {

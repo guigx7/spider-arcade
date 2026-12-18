@@ -2,8 +2,8 @@ import { replay } from '../game/history.ts'
 import type { CoreAction, SuitCount } from '../game/types.ts'
 import { arcadeMode } from '../modes/arcade/mode.ts'
 import { roundConfig } from '../modes/arcade/run.ts'
-import { PERKS, POWERS, TOTAL_ROUNDS } from '../modes/arcade/catalog.ts'
-import type { ArcadeAction, ArcadeRun, RewardOffer } from '../modes/arcade/types.ts'
+import { PERK_SLOTS, PERKS, POWERS, TOTAL_ROUNDS } from '../modes/arcade/catalog.ts'
+import type { ArcadeAction, ArcadeRun, ShopItem } from '../modes/arcade/types.ts'
 import { classicMode } from '../modes/classic.ts'
 import { dailyConfig, isDateKey } from '../modes/daily.ts'
 import type { Session, SessionKind } from '../store/session.ts'
@@ -15,6 +15,8 @@ import { isRecord, load, remove, save } from './storage.ts'
  * refazer intactos, ou é descartado.
  */
 const VERSION = 1
+/** A corrida do Arcade ganhou loja e moedas na versão 2: corridas antigas são descartadas. */
+const versionOf = (kind: SessionKind) => (kind === 'arcade' ? 2 : VERSION)
 const keyFor = (kind: SessionKind) => `session:${kind}`
 
 interface SavedLog {
@@ -33,7 +35,7 @@ export function saveSession(session: Session, elapsed: number): void {
     id: session.id, actions: session.history.actions, cursor: session.history.cursor, elapsed: Math.round(elapsed),
     hints: session.hints, undos: session.undos,
   }
-  const head = { v: VERSION, kind: session.kind, savedAt: Date.now() }
+  const head = { v: versionOf(session.kind), kind: session.kind, savedAt: Date.now() }
   switch (session.kind) {
     case 'classic': save(keyFor('classic'), { ...head, config: session.config, log }); break
     case 'daily': save(keyFor('daily'), { ...head, date: session.date, log }); break
@@ -41,16 +43,16 @@ export function saveSession(session: Session, elapsed: number): void {
   }
 }
 
-/** Corrida de Arcade entre rodadas (escolha de recompensa), sem partida aberta. */
+/** Corrida de Arcade entre rodadas (na loja), sem partida aberta. */
 export const saveRun = (run: ArcadeRun): void => {
-  save(keyFor('arcade'), { v: VERSION, kind: 'arcade', savedAt: Date.now(), run, log: null })
+  save(keyFor('arcade'), { v: versionOf('arcade'), kind: 'arcade', savedAt: Date.now(), run, log: null })
 }
 
 export const clearSession = (kind: SessionKind): void => { remove(keyFor(kind)) }
 
 function readEnvelope(kind: SessionKind): Record<string, unknown> | null {
   const raw = load(keyFor(kind))
-  return isRecord(raw) && raw['v'] === VERSION && raw['kind'] === kind ? raw : null
+  return isRecord(raw) && raw['v'] === versionOf(kind) && raw['kind'] === kind ? raw : null
 }
 
 function readLog(raw: unknown): SavedLog | null {
@@ -101,8 +103,12 @@ export function loadSession(kind: SessionKind): Restored | null {
   return history && { session: { ...meta, kind, config: valid, history }, elapsed: log.elapsed }
 }
 
-const isOffer = (o: unknown): o is RewardOffer =>
-  isRecord(o) && typeof o['id'] === 'string' && (o['kind'] === 'perk' ? o['id'] in PERKS : o['kind'] === 'power' && o['id'] in POWERS)
+const isItem = (o: unknown): o is ShopItem =>
+  isRecord(o) && typeof o['id'] === 'string' && typeof o['price'] === 'number' && typeof o['sold'] === 'boolean'
+  && (o['kind'] === 'perk' ? o['id'] in PERKS : o['kind'] === 'power' && o['id'] in POWERS)
+
+const isShop = (s: unknown): boolean =>
+  isRecord(s) && Number.isInteger(s['rerolls']) && Array.isArray(s['items']) && s['items'].every(isItem)
 
 function readRun(raw: unknown): ArcadeRun | null {
   if (!isRecord(raw)) return null
@@ -110,10 +116,9 @@ function readRun(raw: unknown): ArcadeRun | null {
   const ids = (v: unknown, table: object) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x in table)
   const ok = typeof r.seed === 'string'
     && Number.isInteger(r.round) && (r.round as number) >= 1 && (r.round as number) <= TOTAL_ROUNDS
-    && ids(r.perks, PERKS) && ids(r.powers, POWERS)
-    && [r.totalScore, r.bestCombo, r.runsCompleted, r.picksLeft].every((n) => typeof n === 'number')
-    && Array.isArray(r.offers) && r.offers.every(isOffer)
-    && (r.phase === 'playing' || r.phase === 'reward')
+    && ids(r.perks, PERKS) && ids(r.powers, POWERS) && (r.perks as unknown[]).length <= PERK_SLOTS
+    && [r.coins, r.totalScore, r.bestCombo, r.runsCompleted].every((n) => typeof n === 'number' && n >= 0)
+    && (r.phase === 'playing' ? r.shop === null : r.phase === 'shop' && isShop(r.shop) && isRecord(r.earnings))
   return ok ? (raw as unknown as ArcadeRun) : null
 }
 

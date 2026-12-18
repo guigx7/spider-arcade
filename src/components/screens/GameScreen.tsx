@@ -4,14 +4,14 @@ import { useGameKeys } from '../../hooks/useGameKeys'
 import { isStuck } from '../../game/hints'
 import { canRedo, canUndo } from '../../game/history'
 import { validateDeal } from '../../game/rules'
-import { MODIFIERS, objectiveText, PERKS, POWERS, TOTAL_ROUNDS } from '../../modes/arcade/catalog'
+import { COINS, MODIFIERS, objectiveText, PERK_SLOTS, PERKS, POWERS, TOTAL_ROUNDS } from '../../modes/arcade/catalog'
 import { multiplier, objectiveProgress, powerSlots, undoLimit } from '../../modes/arcade/mode'
 import { started, useGame } from '../../store/gameStore'
 import { castPower, deal, hint, redoMove, undoMove } from '../../store/interactions'
 import { arcadeSnapshotOf, snapshotOf, type ArcadeSession, type Session } from '../../store/session'
 import { useBoard } from '../../store/boardStore'
 import { useUi } from '../../store/uiStore'
-import { formatMult, formatNumber, formatTime } from '../../utils/format'
+import { formatMult, formatNumber, formatTime, plural } from '../../utils/format'
 import { PerkIcon, PowerIcon } from '../game/arcadeIcons'
 import { Board } from '../game/Board'
 import { Button } from '../ui/Button'
@@ -113,7 +113,7 @@ export function GameScreen() {
             <div className="actions"><Button tone="primary" data-autofocus onClick={() => { openOverlay(null) }}>Voltar ao jogo</Button></div>
           </Dialog>
         )}
-        {showOutcome && !confirm && <OutcomeDialog key={`outcome-${outcome.kind === 'arcade' ? outcome.run.picksLeft : ''}`} session={session} outcome={outcome} onQuit={quit} />}
+        {showOutcome && !confirm && <OutcomeDialog key={`outcome-${outcome.kind === 'arcade' ? outcome.run.phase : ''}`} session={session} outcome={outcome} onQuit={quit} />}
       </AnimatePresence>
     </>
   )
@@ -183,10 +183,25 @@ function ArcadeBar({ session }: { session: ArcadeSession }) {
         type="button"
         className="chip chip-goal"
         data-state={goal.done ? 'done' : goal.failed ? 'failed' : 'open'}
-        onClick={() => { notify(`Objetivo: ${objectiveText(config.objective)}. Vale uma recompensa extra`) }}
+        onClick={() => { notify(`Objetivo: ${objectiveText(config.objective)}. Vale ${COINS.objective} moedas a mais`) }}
       >
         <b data-state-label={goal.done ? 'Cumprido' : goal.failed ? 'Perdido' : undefined}>{goal.done ? 'Objetivo cumprido' : goal.failed ? 'Objetivo perdido' : 'Objetivo'}</b>
         <span>{objectiveText(config.objective)}{!goal.done && !goal.failed && goal.goal > 1 && config.objective.id !== 'spare' ? ` (${goal.value}/${goal.goal})` : ''}</span>
+      </button>
+      <button
+        type="button"
+        className="chip chip-perks"
+        aria-label={`${plural(session.run.coins, 'moeda', 'moedas')}. Talentos: ${session.run.perks.map((p) => PERKS[p].name).join(', ') || 'nenhum'}`}
+        title="Talentos, na ordem da conta"
+        onClick={() => { useUi.getState().openOverlay('powers') }}
+      >
+        <span className="coins"><PixelIcon name="coin" />{session.run.coins}</span>
+        <span className="perk-icons" aria-hidden="true">
+          {Array.from({ length: PERK_SLOTS }, (_, i) => {
+            const perk = session.run.perks[i]
+            return perk ? <PerkIcon key={perk} id={perk} /> : <i key={i} />
+          })}
+        </span>
       </button>
       <div className="powers" role="group" aria-label="Poderes">
         {wild && <span className="active-power">Salto pronto</span>}

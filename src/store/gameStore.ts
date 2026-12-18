@@ -4,7 +4,7 @@ import { canRedo, canUndo, createHistory, push, redo, undo } from '../game/histo
 import { randomSeed } from '../game/rng.ts'
 import type { BaseSnapshot, CoreAction, RuleError, SuitCount } from '../game/types.ts'
 import { arcadeMode, undoLimit } from '../modes/arcade/mode.ts'
-import { chooseReward, finishRound, roundConfig, startRun } from '../modes/arcade/run.ts'
+import { buy, finishRound, leaveShop, reroll, roundConfig, sell, shift, startRun } from '../modes/arcade/run.ts'
 import type { ArcadeAction, ArcadeEvent, ArcadeRun } from '../modes/arcade/types.ts'
 import { classicMode, type ClassicConfig } from '../modes/classic.ts'
 import { dailyConfig, dateKey } from '../modes/daily.ts'
@@ -37,10 +37,18 @@ interface GameStore {
   countHint(): void
   tick(ms: number): void
   persist(): void
-  pickReward(index: number): void
+  /** Ações da loja entre rodadas. */
+  shop(action: ShopAction): void
   giveUpRun(): void
   leave(): void
 }
+
+export type ShopAction =
+  | { readonly t: 'buy'; readonly index: number }
+  | { readonly t: 'sell'; readonly index: number }
+  | { readonly t: 'shift'; readonly index: number; readonly by: -1 | 1 }
+  | { readonly t: 'reroll' }
+  | { readonly t: 'leave' }
 
 const newMeta = () => ({ id: randomSeed(10), hints: 0, undos: 0, status: 'playing' as const })
 
@@ -96,9 +104,9 @@ export const useGame = create<GameStore>()((set, get) => {
       const won = session.status === 'won'
       const final = arcadeSnapshotOf(session)
       const run = finishRound(session.run, session.config, final, won)
-      if (run.phase === 'reward') saveRun(run)
+      if (run.phase === 'shop') saveRun(run)
       else clearSession('arcade')
-      const tally = run.phase === 'reward' ? { best: false, previousBest: stats.arcade.bestScore } : stats.recordArcade(run)
+      const tally = run.phase === 'shop' ? { best: false, previousBest: stats.arcade.bestScore } : stats.recordArcade(run)
       return { kind: 'arcade', run, roundScore: final.score, ...tally }
     }
     const result = resultOf(session, elapsed, true)
@@ -154,8 +162,8 @@ export const useGame = create<GameStore>()((set, get) => {
         return true
       }
       const run = kind === 'arcade' ? loadRun() : null
-      if (run?.phase !== 'reward') return false
-      // Parou na escolha de recompensa: mostra a mesa da rodada atrás do painel.
+      if (run?.phase !== 'shop') return false
+      // Parou na loja: mostra a mesa da rodada atrás do painel.
       const config = roundConfig(run)
       const session: Session = {
         ...newMeta(), kind: 'arcade', run, config, status: 'won', history: createHistory(arcadeMode.init(config)),
@@ -214,10 +222,15 @@ export const useGame = create<GameStore>()((set, get) => {
       if (session?.status === 'playing') saveSession(session, elapsed)
     },
 
-    pickReward(index) {
+    shop(action) {
       const { session, outcome } = get()
-      if (session?.kind !== 'arcade' || outcome?.kind !== 'arcade' || outcome.run.phase !== 'reward') return
-      const run = chooseReward(outcome.run, index)
+      if (session?.kind !== 'arcade' || outcome?.kind !== 'arcade' || outcome.run.phase !== 'shop') return
+      const was = outcome.run
+      const run = action.t === 'buy' ? buy(was, action.index)
+        : action.t === 'sell' ? sell(was, action.index)
+          : action.t === 'shift' ? shift(was, action.index, action.by)
+            : action.t === 'reroll' ? reroll(was) : leaveShop(was)
+      if (run === was) return
       if (run.phase === 'playing') openRound(run)
       else {
         saveRun(run)

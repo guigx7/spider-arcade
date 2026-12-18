@@ -269,3 +269,97 @@ kbd { font-family: var(--ui); font-weight: 700; font-size: 0.9rem; padding: 0.15
   .menu-main { margin: 0; width: 100%; } .showcase { order: 0; height: 88dvh; max-height: none; position: sticky; top: 0; }
   .showcase-fan { width: 40%; } .logo { --px: 3px; } .menu-main h1 { justify-items: start; margin-bottom: 1rem; }
 }
+
+/* ---------- Loja do Arcade ---------- */
+[data-rarity='common'] { --rarity: var(--primary); --rarity-deep: var(--primary-deep); }
+[data-rarity='uncommon'] { --rarity: var(--selected); --rarity-deep: var(--selected-deep); }
+[data-rarity='rare'] { --rarity: var(--danger); --rarity-deep: var(--danger-deep); }
+.rarity { margin-left: 0.5rem; font-family: var(--ui); font-size: 0.75rem; font-weight: 700; color: var(--rarity); }
+
+.shop { text-align: left;
+  & .compare { justify-content: flex-start; color: var(--muted); }
+  & h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.7rem; margin: 1.3rem 0 0.7rem; font-size: 1.3rem;
+    & small { font-family: var(--ui); font-size: 0.86rem; font-weight: 500; color: var(--muted); } }
+}
+.shop-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1rem 1.6rem; margin-top: 0.8rem; }
+.receipt { display: grid; gap: 0.25rem; font-size: 0.95rem;
+  & div { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: 0.25rem; border-bottom: 2px dotted color-mix(in srgb, var(--line) 70%, transparent); }
+  & dt { color: var(--muted); }
+  & dd { font-family: var(--display); font-size: 1.15rem; color: var(--reward); }
+}
+.purse { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 0.7rem; padding: 0.6rem 1rem 0.7rem; border-radius: 10px; background: var(--panel-2); border: 3px solid var(--reward); box-shadow: 0 5px 0 var(--reward-deep);
+  & svg { grid-row: span 2; width: 44px; height: 44px; color: var(--reward); }
+  & strong { font-family: var(--display); font-size: 2.4rem; line-height: 1; color: var(--reward); }
+  & span { display: grid; font-weight: 600; & small { font-weight: 500; color: var(--muted); } }
+}
+
+.lineup { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; counter-reset: slot; }
+.lineup > li { position: relative; counter-increment: slot; border-radius: 9px; }
+.lineup > li::before { content: counter(slot); position: absolute; top: -0.55rem; left: -0.35rem; z-index: 1; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 5px; font-family: var(--display); font-size: 0.95rem; background: var(--panel); border: 2px solid var(--line); color: var(--muted); }
+.lineup-empty { display: grid; place-items: center; min-height: 168px; border: 3px dashed var(--line); color: var(--muted); font-size: 0.9rem; }
+.perk-card, .ware {
+  display: grid; justify-items: center; align-content: start; gap: 0.3rem; padding: 0.8rem 0.55rem 0.65rem; text-align: center;
+  border-radius: 9px; color: var(--ink); background: var(--card); border: 3px solid var(--rarity, var(--reward)); box-shadow: 0 5px 0 var(--rarity-deep, var(--reward-deep));
+  & > svg { width: 44px; height: 44px; padding: 9px; border-radius: 7px; color: var(--ink); background: var(--rarity, var(--reward)); }
+  & strong { font-family: var(--display); font-size: 1.05rem; line-height: 1.05; }
+  & > span { font-size: 0.8rem; line-height: 1.3; }
+  & small { margin-top: auto; font-size: 0.74rem; font-weight: 700; opacity: 0.75; }
+}
+.perk-card { display: flex; flex-direction: column; align-items: center; height: 100%; & > span { flex: 1; } }
+.perk-tools { display: flex; gap: 0.25rem; width: 100%; margin-top: 0.25rem;
+  & .btn { flex: 1; min-width: 0; padding-inline: 0.2rem; font-size: 0.74rem; }
+  & .btn[data-icon-only] { flex: none; width: 34px; }
+}
+.flip-x svg { transform: scaleX(-1); }
+.stock { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.7rem; perspective: 900px; & li { display: grid; } }
+.ware { min-height: 230px;
+  &[data-kind='power'] { --rarity: var(--reward); --rarity-deep: var(--reward-deep); }
+  & .btn { width: 100%; margin-top: 0.35rem; font-size: 0.78rem; padding-inline: 0.3rem; & svg { width: 14px; height: 14px; } }
+  &[data-sold] { opacity: 0.45; filter: saturate(0.4); }
+}
+.shop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; justify-content: flex-end; }
+
+@media (max-width: 760px) {
+  .shop-head { grid-template-columns: 1fr; }
+  .purse { justify-self: start; }
+  .lineup, .stock { grid-template-columns: 1fr; gap: 0.6rem; }
+  .lineup-empty { min-height: 44px; }
+  .perk-card, .ware { display: grid; height: auto; grid-template-columns: 44px 1fr; justify-items: start; text-align: left; column-gap: 0.75rem; min-height: 0;
+    & > svg { grid-row: span 3; }
+    & small { margin: 0; }
+    & .perk-tools, & .btn { grid-column: 1 / -1; }
+  }
+  .shop-actions { justify-content: stretch; gap: 0.5rem; & .btn { flex: 1 1 40%; } & .btn[data-size='lg'] { flex-basis: 100%; order: -1; } }
+}
+
+/* ---------- Conta da sequência ---------- */
+.run-tally { position: fixed; z-index: 61; translate: -50% -100%; display: grid; justify-items: center; gap: 0.35rem; pointer-events: none; font-variant-numeric: tabular-nums;
+  animation: tally-in 260ms cubic-bezier(0.3, 1.5, 0.6, 1) both;
+  &[data-done] .run-tally-sum { opacity: 0.75; scale: 0.9; transition: opacity 200ms, scale 200ms; }
+}
+.run-tally-sum { display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem; border-radius: 10px; background: var(--panel); border: 3px solid var(--line); box-shadow: 0 6px 0 rgb(0 0 0 / 0.45);
+  & > b { font-family: var(--display); font-size: 1.6rem; color: var(--text); }
+}
+.run-tally-box { display: grid; justify-items: center; min-width: 5.2rem; padding: 0.15rem 0.6rem 0.3rem; border-radius: 6px; font-family: var(--display); font-size: 1.9rem; line-height: 1; color: #fff;
+  animation: pop 220ms cubic-bezier(0.3, 1.6, 0.6, 1);
+  & small { font-family: var(--ui); font-size: 0.68rem; font-weight: 700; opacity: 0.85; }
+  &[data-kind='chips'] { background: var(--selected-deep); box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.25); }
+  &[data-kind='mult'] { background: var(--danger-deep); box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.25); }
+}
+.run-tally-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; max-width: 330px;
+  & li { display: flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.45rem 0.15rem 0.2rem; border-radius: 6px; background: var(--panel); border: 2px solid var(--line); font-weight: 700; font-size: 0.9rem; opacity: 0.7;
+    animation: tally-step 240ms cubic-bezier(0.3, 1.6, 0.6, 1);
+    & svg { width: 20px; height: 20px; padding: 3px; border-radius: 4px; background: var(--line); color: var(--text); }
+    & em { display: none; font-style: normal; font-weight: 500; font-size: 0.78rem; color: var(--muted); }
+    &[data-op='chips'] span { color: var(--selected); }
+    &[data-op='mult'] span, &[data-op='times'] span { color: var(--danger); }
+    &[data-active] { opacity: 1; border-color: var(--reward); & em { display: inline; } }
+  }
+}
+.run-tally-total { font-family: var(--display); font-size: 2.8rem; line-height: 1; color: var(--reward); text-shadow: 0 4px 0 var(--reward-deep), 0 0 24px color-mix(in srgb, var(--reward) 50%, transparent);
+  animation: tally-total 420ms cubic-bezier(0.3, 1.7, 0.6, 1) both;
+}
+@keyframes tally-in { from { opacity: 0; translate: -50% -80%; } }
+@keyframes tally-step { from { opacity: 0; translate: 0 10px; scale: 0.6; } }
+@keyframes tally-total { from { scale: 0.3; opacity: 0; } 60% { scale: 1.25; } }
+@media (prefers-reduced-motion: reduce) { .run-tally, .run-tally-box, .run-tally-steps li, .run-tally-total { animation: none; } }

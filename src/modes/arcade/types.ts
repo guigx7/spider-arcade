@@ -1,10 +1,13 @@
-import type { BaseSnapshot, CoreAction, CoreEvent, SuitCount } from '../../game/types.ts'
+import type { BaseSnapshot, CoreAction, CoreEvent, Suit, SuitCount } from '../../game/types.ts'
 
 export type PowerId = 'lantern' | 'leap' | 'dye' | 'hourglass' | 'spark' | 'comb'
 
 export type PerkId =
   | 'goldenThread' | 'elasticSilk' | 'eightLegs' | 'compoundEye' | 'silkPouch'
   | 'rewinder' | 'hotStart' | 'forager' | 'kingsWeb' | 'highCeiling'
+  | 'heavyBody' | 'venom' | 'patience' | 'trophy' | 'redWidow' | 'nightSpinner' | 'miser' | 'firstBite' | 'queenOfWebs'
+
+export type Rarity = 'common' | 'uncommon' | 'rare'
 
 export type ModifierId = 'none' | 'headwind' | 'thinLace' | 'darkNight' | 'doubleSilk' | 'rush' | 'openWindow' | 'eclipse'
 
@@ -30,6 +33,28 @@ export type ArcadeEvent =
   | { readonly type: 'power'; readonly power: PowerId; readonly column?: number }
   | { readonly type: 'reward'; readonly power: PowerId }
   | { readonly type: 'objective' }
+  | TallyEvent
+
+/** Um passo da conta de uma sequência, na ordem em que acontece. */
+export interface TallyStep {
+  readonly source: PerkId | 'rush' | 'spark'
+  readonly op: 'chips' | 'mult' | 'times'
+  readonly value: number
+  /** Fichas e mult logo depois deste passo. */
+  readonly chips: number
+  readonly mult: number
+}
+
+/** Conta de uma sequência completa: fichas × mult, com cada talento que entrou nela. */
+export interface TallyEvent {
+  readonly type: 'tally'
+  readonly column: number
+  readonly suit: Suit
+  readonly chips: number
+  readonly mult: number
+  readonly steps: readonly TallyStep[]
+  readonly total: number
+}
 
 export interface ArcadeRoundConfig {
   readonly seed: string
@@ -41,6 +66,10 @@ export interface ArcadeRoundConfig {
   readonly objective: Objective
   readonly perks: readonly PerkId[]
   readonly powers: readonly PowerId[]
+  /** Sequências completadas nas rodadas anteriores (para talentos que crescem). */
+  readonly runsBefore: number
+  /** Moedas guardadas ao começar a rodada. */
+  readonly coins: number
 }
 
 export interface ArcadeState {
@@ -63,19 +92,37 @@ export interface ArcadeSnapshot extends BaseSnapshot {
   readonly arcade: ArcadeState
 }
 
-export type RewardOffer =
-  | { readonly kind: 'perk'; readonly id: PerkId }
-  | { readonly kind: 'power'; readonly id: PowerId }
+export interface ShopItem {
+  readonly kind: 'perk' | 'power'
+  readonly id: PerkId | PowerId
+  readonly price: number
+  readonly sold: boolean
+}
+
+export interface Shop {
+  readonly items: readonly ShopItem[]
+  readonly rerolls: number
+}
+
+/** Moedas ganhas ao vencer a rodada, item por item. */
+export interface Earnings {
+  readonly round: number
+  readonly moves: number
+  readonly interest: number
+  readonly objective: number
+}
 
 export interface ArcadeRun {
   readonly seed: string
   readonly round: number
+  /** Em ordem: a conta de cada sequência passa por eles da esquerda para a direita. */
   readonly perks: readonly PerkId[]
   readonly powers: readonly PowerId[]
+  readonly coins: number
   readonly totalScore: number
   readonly bestCombo: number
   readonly runsCompleted: number
-  readonly phase: 'playing' | 'reward' | 'lost' | 'cleared'
-  readonly offers: readonly RewardOffer[]
-  readonly picksLeft: number
+  readonly phase: 'playing' | 'shop' | 'lost' | 'cleared'
+  readonly shop: Shop | null
+  readonly earnings: Earnings | null
 }

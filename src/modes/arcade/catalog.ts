@@ -1,4 +1,4 @@
-import type { ModifierId, Objective, PerkId, PowerId } from './types.ts'
+import type { ModifierId, Objective, PerkId, PowerId, Rarity } from './types.ts'
 
 /** Conteúdo do modo Arcade: nomes, descrições e números de balanceamento. */
 
@@ -7,7 +7,18 @@ export const BASE_POWER_SLOTS = 3
 export const BASE_UNDOS = 5
 export const REWINDER_UNDOS = 4
 
-export const POINTS = { link: 20, reveal: 15, run: 400, kingToEmpty: 60 } as const
+export const POINTS = { link: 20, reveal: 15, kingToEmpty: 60 } as const
+/** Fichas de uma sequência completa, antes dos talentos. */
+export const RUN_CHIPS = 400
+
+/** Loja e moedas. */
+export const PERK_SLOTS = 5
+export const STARTING_COINS = 4
+export const PRICES: Record<Rarity, number> = { common: 4, uncommon: 6, rare: 8 }
+export const POWER_PRICE = 3
+export const REROLL_PRICE = 2
+export const COINS = { round: 4, perMoves: 5, movesCap: 5, interestPer: 5, interestCap: 5, objective: 3 } as const
+export const RARITY_NAME: Record<Rarity, string> = { common: 'Comum', uncommon: 'Incomum', rare: 'Raro' }
 export const COMBO_STEP = 0.25
 export const BASE_MULT_CAP = 4
 export const RUN_BONUS_MOVES = 8
@@ -24,17 +35,28 @@ export const POWERS: Record<PowerId, PowerInfo> = {
 }
 export const POWER_IDS = Object.keys(POWERS) as PowerId[]
 
-export const PERKS: Record<PerkId, { readonly name: string; readonly text: string }> = {
-  goldenThread: { name: 'Fio de ouro', text: 'Sequências completas valem 50% mais.' },
-  elasticSilk: { name: 'Seda elástica', text: 'Ao quebrar, o combo cai pela metade em vez de zerar.' },
-  eightLegs: { name: 'Oito patas', text: 'Cada rodada começa com 15 movimentos a mais.' },
-  compoundEye: { name: 'Olho composto', text: 'Revelar cartas vale o triplo.' },
-  silkPouch: { name: 'Bolsa de seda', text: 'Mais um espaço para poderes.' },
-  rewinder: { name: 'Rebobinador', text: 'Mais 4 desfazeres por rodada.' },
-  hotStart: { name: 'Largada quente', text: 'Cada rodada começa com combo 4.' },
-  forager: { name: 'Coletora', text: 'Cada rodada começa com um poder extra.' },
-  kingsWeb: { name: 'Teia do Rei', text: 'Levar um Rei para uma coluna vazia rende 60 pontos e mantém o combo.' },
-  highCeiling: { name: 'Teto alto', text: 'O multiplicador máximo sobe de ×4 para ×6.' },
+export interface PerkInfo { readonly name: string; readonly text: string; readonly rarity: Rarity }
+
+export const PERKS: Record<PerkId, PerkInfo> = {
+  heavyBody: { name: 'Abdômen pesado', text: '+120 fichas em cada sequência.', rarity: 'common' },
+  venom: { name: 'Veneno', text: '+5 de mult em cada sequência.', rarity: 'common' },
+  patience: { name: 'Paciência', text: '+4 fichas por movimento que ainda resta.', rarity: 'common' },
+  eightLegs: { name: 'Oito patas', text: 'Cada rodada começa com 15 movimentos a mais.', rarity: 'common' },
+  compoundEye: { name: 'Olho composto', text: 'Revelar cartas vale o triplo.', rarity: 'common' },
+  rewinder: { name: 'Rebobinador', text: 'Mais 4 desfazeres por rodada.', rarity: 'common' },
+  hotStart: { name: 'Largada quente', text: 'Cada rodada começa com combo 4.', rarity: 'common' },
+  kingsWeb: { name: 'Teia do Rei', text: 'Levar um Rei para uma coluna vazia rende 60 pontos e mantém o combo.', rarity: 'common' },
+  goldenThread: { name: 'Fio de ouro', text: '×1,5 de mult em cada sequência.', rarity: 'uncommon' },
+  trophy: { name: 'Troféu de presas', text: '+1 de mult para cada sequência já completada na corrida. Cresce sozinho.', rarity: 'uncommon' },
+  redWidow: { name: 'Viúva vermelha', text: '×2 de mult em sequências de copas ou ouros.', rarity: 'uncommon' },
+  nightSpinner: { name: 'Fiandeira noturna', text: '×1,5 de mult em sequências de espadas ou paus.', rarity: 'uncommon' },
+  miser: { name: 'Avareza', text: '+1 de mult para cada 2 moedas guardadas no início da rodada.', rarity: 'uncommon' },
+  elasticSilk: { name: 'Seda elástica', text: 'Ao quebrar, o combo cai pela metade em vez de zerar.', rarity: 'uncommon' },
+  silkPouch: { name: 'Bolsa de seda', text: 'Mais um espaço para poderes.', rarity: 'uncommon' },
+  forager: { name: 'Coletora', text: 'Cada rodada começa com um poder extra.', rarity: 'uncommon' },
+  firstBite: { name: 'Primeira mordida', text: '×3 de mult na primeira sequência de cada rodada.', rarity: 'rare' },
+  queenOfWebs: { name: 'Rainha da teia', text: '×0,25 de mult a mais para cada talento na fileira.', rarity: 'rare' },
+  highCeiling: { name: 'Teto alto', text: 'O multiplicador de combo sobe de ×4 para ×6.', rarity: 'rare' },
 }
 export const PERK_IDS = Object.keys(PERKS) as PerkId[]
 

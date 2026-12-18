@@ -1,12 +1,12 @@
 import { dealTable } from '../../game/deck.ts'
 import { createRng, pickOne } from '../../game/rng.ts'
 import { dealRow, isCleared, linksTo, moveCards, settle } from '../../game/rules.ts'
-import type { Card, Column, CoreEvent, GameMode, MoveAction, TableState } from '../../game/types.ts'
+import type { Card, Column, CoreEvent, GameMode, MoveAction, Suit, TableState } from '../../game/types.ts'
 import {
-  BASE_MULT_CAP, BASE_POWER_SLOTS, BASE_UNDOS, COMBO_STEP, POINTS, POWERS, POWER_IDS, REWINDER_UNDOS, RUN_BONUS_MOVES,
+  BASE_MULT_CAP, BASE_POWER_SLOTS, BASE_UNDOS, COMBO_STEP, POINTS, POWERS, POWER_IDS, REWINDER_UNDOS, RUN_BONUS_MOVES, RUN_CHIPS,
 } from './catalog.ts'
 import type {
-  ArcadeAction, ArcadeEvent, ArcadeRoundConfig, ArcadeSnapshot, ArcadeState, PerkId, PowerAction,
+  ArcadeAction, ArcadeEvent, ArcadeRoundConfig, ArcadeSnapshot, ArcadeState, PerkId, PowerAction, TallyEvent, TallyStep,
 } from './types.ts'
 
 const has = (config: ArcadeRoundConfig, perk: PerkId) => config.perks.includes(perk)
@@ -40,6 +40,52 @@ export function objectiveProgress(config: ArcadeRoundConfig, state: ArcadeSnapsh
       return { value: done ? 1 : 0, goal: 1, done, failed: !done && (a.dealsAtFirstRun !== null || a.deals > goal) }
     }
   }
+}
+
+/** O que cada talento faz na conta de uma sequência; null quando não entra nela. */
+interface TallyContext {
+  readonly suit: Suit
+  readonly movesLeft: number
+  /** Sequências já completadas nesta corrida antes desta. */
+  readonly before: number
+  readonly firstOfRound: boolean
+}
+function perkStep(config: ArcadeRoundConfig, perk: PerkId, ctx: TallyContext): Pick<TallyStep, 'op' | 'value'> | null {
+  const red = ctx.suit === 'hearts' || ctx.suit === 'diamonds'
+  switch (perk) {
+    case 'heavyBody': return { op: 'chips', value: 120 }
+    case 'patience': return ctx.movesLeft > 0 ? { op: 'chips', value: 4 * ctx.movesLeft } : null
+    case 'venom': return { op: 'mult', value: 5 }
+    case 'trophy': return ctx.before > 0 ? { op: 'mult', value: ctx.before } : null
+    case 'miser': return config.coins >= 2 ? { op: 'mult', value: Math.floor(config.coins / 2) } : null
+    case 'goldenThread': return { op: 'times', value: 1.5 }
+    case 'redWidow': return red ? { op: 'times', value: 2 } : null
+    case 'nightSpinner': return red ? null : { op: 'times', value: 1.5 }
+    case 'firstBite': return ctx.firstOfRound ? { op: 'times', value: 3 } : null
+    case 'queenOfWebs': return { op: 'times', value: 1 + 0.25 * config.perks.length }
+    default: return null
+  }
+}
+
+/** Fichas × mult: começa no combo e passa pelos talentos na ordem da fileira. */
+export function tallyRun(config: ArcadeRoundConfig, combo: number, spark: boolean, column: number, ctx: TallyContext): TallyEvent {
+  let chips = RUN_CHIPS
+  let mult = multiplier(config, combo)
+  const steps: TallyStep[] = []
+  const apply = (source: TallyStep['source'], op: TallyStep['op'], value: number) => {
+    if (op === 'chips') chips += value
+    else if (op === 'mult') mult += value
+    else mult *= value
+    steps.push({ source, op, value, chips, mult })
+  }
+  const start = { chips, mult }
+  if (config.modifier === 'rush') apply('rush', 'times', 1.3)
+  if (spark) apply('spark', 'times', 2)
+  for (const perk of config.perks) {
+    const step = perkStep(config, perk, ctx)
+    if (step) apply(perk, step.op, step.value)
+  }
+  return { type: 'tally', column, suit: ctx.suit, chips: start.chips, mult: start.mult, steps, total: Math.round(chips * mult) }
 }
 
 /** Início da sequência decrescente do topo, ignorando naipe. */
@@ -115,6 +161,7 @@ function scoreEvents(
   const events: ArcadeEvent[] = []
   let arcade = base
   const gains: { points: number; column?: number }[] = []
+  const runs: Extract<CoreEvent, { type: 'complete' }>[] = []
   let progressed = false
   let keeps = move === null
 
@@ -147,7 +194,7 @@ function scoreEvents(
     }
     if (event.type === 'complete') {
       progressed = true
-      gains.push({ points: POINTS.run * (has(config, 'goldenThread') ? 1.5 : 1), column: event.column })
+      runs.push(event)
       arcade = {
         ...arcade,
         movesLeft: arcade.movesLeft + RUN_BONUS_MOVES,
@@ -176,6 +223,14 @@ function scoreEvents(
     score += delta
     events.push({ type: 'score', delta, ...(column === undefined ? {} : { column }) })
   }
+  runs.forEach((run, i) => {
+    const done = before.table.completed.length + i
+    const tally = tallyRun(config, combo, base.spark > 0, run.column, {
+      suit: run.suit, movesLeft: arcade.movesLeft, before: config.runsBefore + done, firstOfRound: done === 0,
+    })
+    score += tally.total
+    events.push(tally, { type: 'score', delta: tally.total, column: run.column })
+  })
   if (move && base.spark > 0) arcade = { ...arcade, spark: base.spark - 1 }
   return { table, score, moves: before.moves + (move ? 1 : 0), arcade, events }
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PERK_IDS, PERKS, POWER_IDS, POWERS, ROUNDS } from '../../modes/arcade/catalog'
+import { PERK_IDS, PERKS, POWER_IDS, POWERS, ROUNDS, PERK_SLOTS } from '../../modes/arcade/catalog'
 import { loadRun } from '../../services/sessionStorage'
 import { useGame } from '../../store/gameStore'
 import { useStats } from '../../store/statsStore'
@@ -61,10 +61,10 @@ export function ArcadeScreen() {
         <section className="panel">
           <h2>Como se pontua</h2>
           <ul className="plain-list">
-            <li>Ligar cartas do mesmo naipe, revelar cartas e completar sequências dá pontos.</li>
-            <li>Cada jogada útil soma combo, e o combo sobe o multiplicador. Uma jogada sem efeito zera o combo.</li>
-            <li>Sequência completa devolve 8 movimentos e entrega um poder, se houver espaço.</li>
-            <li>Entre rodadas você escolhe uma recompensa. Cumprir o objetivo especial dá uma segunda.</li>
+            <li>Ligar cartas do mesmo naipe e revelar cartas dá pontos.</li>
+            <li>Cada sequência completa faz a conta: 400 fichas × mult. O mult começa no combo e passa por cada talento, da esquerda para a direita.</li>
+            <li>Cada jogada útil soma combo. Uma jogada sem efeito zera o combo. Sequência completa devolve 8 movimentos e entrega um poder, se houver espaço.</li>
+            <li>Vencer a rodada rende moedas: base, movimentos que sobraram e juros sobre o que você guardou. Na loja, compre talentos e poderes, venda e troque a ordem.</li>
           </ul>
         </section>
         <section className="panel arcade-powers">
@@ -73,7 +73,7 @@ export function ArcadeScreen() {
             {POWER_IDS.map((id) => <li key={id} title={POWERS[id].name}><PowerIcon id={id} /></li>)}
             {PERK_IDS.map((id) => <li key={id} data-kind="perk" title={PERKS[id].name}><PerkIcon id={id} /></li>)}
           </ul>
-          <p>Seis poderes para usar na hora certa e dez talentos que duram a corrida inteira.</p>
+          <p>Seis poderes para usar na hora certa e {PERK_IDS.length} talentos que duram a corrida inteira, até {PERK_SLOTS} de uma vez.</p>
           <Button tone="reward" icon={<PixelIcon name="bolt" />} onClick={() => { navigate('powers') }}>Ver o que cada um faz</Button>
         </section>
       </div>

@@ -103,14 +103,14 @@ describe('arcade na store', () => {
     expect(n).toBe(5)
   })
 
-  it('vence, guarda a escolha, retoma e avança', () => {
+  it('vence, guarda a loja, retoma e avança', () => {
     game().startArcade('RUN1')
     playSome(300)
     expect(game().session?.status).toBe('won')
-    expect(loadRun()?.phase).toBe('reward')
+    expect(loadRun()?.phase).toBe('shop')
     useGame.setState({ session: null, outcome: null })
     expect(game().resume('arcade')).toBe(true)
-    for (let i = 0; i < 3; i++) game().pickReward(0)
+    game().shop({ t: 'leave' })
     const { session } = game()
     expect(session?.kind === 'arcade' && session.run.round).toBe(2)
     expect(useStats.getState().classic[1].played).toBe(0)

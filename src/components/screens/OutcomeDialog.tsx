@@ -1,20 +1,18 @@
-import { motion } from 'motion/react'
-import { PERKS, POWERS, TOTAL_ROUNDS } from '../../modes/arcade/catalog'
+import { TOTAL_ROUNDS } from '../../modes/arcade/catalog'
 import { useGame, type Outcome } from '../../store/gameStore'
 import type { Session } from '../../store/session'
-import { isReduced } from '../../store/settingsStore'
 import { useUi } from '../../store/uiStore'
 import { formatNumber, formatTime, longDate, plural } from '../../utils/format'
 import { CardCascade } from '../fx/CardCascade'
-import { OfferIcon } from '../game/arcadeIcons'
 import { Button } from '../ui/Button'
 import { CountUp } from '../ui/CountUp'
 import { Dialog } from '../ui/Dialog'
 import { PixelIcon } from '../ui/PixelIcon'
+import { ShopDialog } from './ShopDialog'
 
 export function OutcomeDialog({ session, outcome, onQuit }: { session: Session; outcome: Outcome; onQuit: () => void }) {
   if (outcome.kind === 'solitaire') return <Victory session={session} outcome={outcome} onQuit={onQuit} />
-  return outcome.run.phase === 'reward' ? <Reward outcome={outcome} onQuit={onQuit} /> : <RunEnd outcome={outcome} onQuit={onQuit} />
+  return outcome.run.phase === 'shop' ? <ShopDialog outcome={outcome} onQuit={onQuit} /> : <RunEnd outcome={outcome} onQuit={onQuit} />
 }
 
 function Headline({ text }: { text: string }) {
@@ -69,46 +67,6 @@ function Victory({ session, outcome, onQuit }: { session: Session; outcome: Extr
         {session.kind === 'daily' && <Button tone="select" icon={<PixelIcon name="copy" />} onClick={() => { void share() }}>Copiar resultado</Button>}
         <Button onClick={onQuit}>Menu</Button>
       </div>
-    </Dialog>
-  )
-}
-
-function Reward({ outcome, onQuit }: { outcome: Extract<Outcome, { kind: 'arcade' }>; onQuit: () => void }) {
-  const { run, roundScore } = outcome
-  const pick = useGame((s) => s.pickReward)
-  const navigate = useUi((s) => s.navigate)
-  const choose = (i: number) => {
-    // Só a última escolha troca de mesa, e aí a cortina cobre a troca.
-    if (run.picksLeft > 1) pick(i)
-    else navigate('game', () => { pick(i) })
-  }
-  return (
-    <Dialog title={`Rodada ${run.round} vencida`} tone="reward" wide className="outcome">
-      <p className="compare">
-        {roundScore > 0 && `${formatNumber(roundScore)} pontos na rodada. `}Total da corrida: {formatNumber(run.totalScore)}
-      </p>
-      <h3>{run.picksLeft > 1 ? 'Objetivo cumprido: escolha duas recompensas' : 'Escolha uma recompensa'}</h3>
-      <ul className="offers">
-        {run.offers.map((offer, i) => {
-          const info = offer.kind === 'perk' ? PERKS[offer.id] : POWERS[offer.id]
-          return (
-            <motion.li
-              key={`${offer.kind}-${offer.id}`}
-              initial={isReduced() ? false : { rotateY: 90, y: 30 }}
-              animate={{ rotateY: 0, y: 0 }}
-              transition={{ type: 'spring', stiffness: 220, damping: 18, delay: 0.12 + i * 0.1 }}
-            >
-              <button type="button" className="offer" data-kind={offer.kind} data-autofocus={i === 0 || undefined} onClick={() => { choose(i) }}>
-                <OfferIcon offer={offer} />
-                <strong>{info.name}</strong>
-                <span>{info.text}</span>
-                <small>{offer.kind === 'perk' ? 'Talento, vale até o fim' : 'Poder, um uso'}</small>
-              </button>
-            </motion.li>
-          )
-        })}
-      </ul>
-      <div className="actions"><Button onClick={onQuit}>Salvar e sair</Button></div>
     </Dialog>
   )
 }

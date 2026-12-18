@@ -99,6 +99,10 @@ export function buildTimeline(before: TableState, events: readonly ArcadeEvent[]
         fx.push({ at, event })
         break
       }
+      case 'tally':
+        // A conta entra quando as cartas da sequência decolam.
+        fx.push({ at: Math.max(0, t - (13 * DUR.runStep + DUR.run * 0.5) * k), event })
+        break
       case 'score':
       case 'combo':
       case 'reward':

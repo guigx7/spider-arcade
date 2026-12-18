@@ -1,21 +1,23 @@
 /** Simula corridas com o bot guloso para calibrar metas e limites de `catalog.ts`. */
 import { createBot } from '../src/game/bot.ts'
-import type { ArcadeSnapshot } from '../src/modes/arcade/types.ts'
+import type { ArcadeRoundConfig, ArcadeSnapshot, PerkId } from '../src/modes/arcade/types.ts'
 import { ROUNDS } from '../src/modes/arcade/catalog.ts'
 import { arcadeMode } from '../src/modes/arcade/mode.ts'
 import { classicMode } from '../src/modes/classic.ts'
 
 const N = Number(process.argv[2] ?? 300)
+/** Talentos para simular uma montagem, ex.: `npm run balance -- 200 venom,heavyBody`. */
+const PERKS = (process.argv[3]?.split(',') ?? []) as PerkId[]
 const q = (xs: number[], p: number) => xs.toSorted((a, b) => a - b)[Math.floor((xs.length - 1) * p)]
 
 ROUNDS.forEach((spec, r) => {
   const scores: number[] = []
   let wins = 0
   for (let i = 0; i < N; i++) {
-    const config = {
+    const config: ArcadeRoundConfig = {
       ...spec, target: Infinity, seed: `bal-${r}-${i}`, round: r + 1, modifier: 'none',
-      objective: { id: 'combo', goal: 99 }, perks: [], powers: [],
-    } as const
+      objective: { id: 'combo', goal: 99 }, perks: PERKS, powers: [], runsBefore: r * 2, coins: 6,
+    }
     const bot = createBot()
     let state: ArcadeSnapshot = arcadeMode.init(config)
     for (;;) {

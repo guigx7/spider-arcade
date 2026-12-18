@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { PERK_IDS, PERKS, POWER_IDS, POWERS } from '../../modes/arcade/catalog'
+import { PERK_IDS, PERKS, POWER_IDS, POWERS, PERK_SLOTS, RARITY_NAME } from '../../modes/arcade/catalog'
 import { canUsePower, powerSlots, powerTargets } from '../../modes/arcade/mode'
 import type { PowerId } from '../../modes/arcade/types'
 import { arcadeSnapshotOf, type ArcadeSession } from '../../store/session'
@@ -49,7 +49,7 @@ export function PowersPanel({ session, onUse }: { session?: ArcadeSession; onUse
       <section className="panel guide-intro">
         <h2>Como usar</h2>
         <ol className="steps">
-          <li><b>Ganhe</b><span>A corrida começa com um poder. Sequências completas e recompensas dão outros.</span></li>
+          <li><b>Ganhe</b><span>A corrida começa com um poder. Sequências completas dão outros, e a loja vende.</span></li>
           <li><b>Toque</b><span>Eles ficam acima da mesa. Toque no poder, ou use as teclas 1 a {session ? powerSlots(owned) : 4}.</span></li>
           <li><b>Mire</b><span>Tinta e Pente pedem um alvo: escolha uma das colunas destacadas. Esc cancela.</span></li>
         </ol>
@@ -89,11 +89,11 @@ export function PowersPanel({ session, onUse }: { session?: ArcadeSession; onUse
 
       <section className="panel">
         <h2>Talentos</h2>
-        <p className="note">Funcionam sozinhos e valem até o fim da corrida. Você os escolhe entre as rodadas.</p>
+        <p className="note">Funcionam sozinhos e valem até o fim da corrida. Você os compra na loja entre as rodadas, até {PERK_SLOTS} de uma vez. Na conta da sequência, a ordem importa: some mult antes de multiplicar.</p>
         <ul className="codex">
           {perks.map((id) => (
             <li key={id} data-held={owned.includes(id) || undefined}>
-              <PerkIcon id={id} /><b>{PERKS[id].name}{owned.includes(id) && <em>Ativo</em>}</b><span>{PERKS[id].text}</span>
+              <PerkIcon id={id} /><b>{PERKS[id].name}{owned.includes(id) && <em>Ativo</em>}<small className="rarity" data-rarity={PERKS[id].rarity}>{RARITY_NAME[PERKS[id].rarity]}</small></b><span>{PERKS[id].text}</span>
             </li>
           ))}
         </ul>

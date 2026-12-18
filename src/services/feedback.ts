@@ -6,6 +6,7 @@ import type { ArcadeEvent } from '../modes/arcade/types.ts'
 import { useGame } from '../store/gameStore.ts'
 import { snapshotOf } from '../store/session.ts'
 import { useSettings } from '../store/settingsStore.ts'
+import { tallyLength, useTally } from '../store/tallyStore.ts'
 import { useUi } from '../store/uiStore.ts'
 import { THEMES } from '../themes/themes.ts'
 import { play } from './audio.ts'
@@ -73,6 +74,11 @@ function perform(event: ArcadeEvent, comboLevel: number): void {
       }
       break
     }
+    case 'tally': {
+      const p = columnPoint(event.column)
+      useTally.getState().show(event, p.x, p.y)
+      break
+    }
     case 'combo': if (!event.broken) play('combo', event.value); break
     case 'power':
       play('power')
@@ -80,7 +86,7 @@ function perform(event: ArcadeEvent, comboLevel: number): void {
       burst({ ...(event.column === undefined ? { x: innerWidth / 2, y: innerHeight * 0.4 } : columnPoint(event.column)), count: 34, colors: [color('--selected'), '#ffffff', color('--primary')], speed: 340, gravity: 0 })
       break
     case 'reward': play('reward'); useUi.getState().notify(`Poder novo: ${POWERS[event.power].name}`, 'reward'); break
-    case 'objective': play('reward'); useUi.getState().notify('Objetivo cumprido: uma recompensa extra', 'reward'); break
+    case 'objective': play('reward'); useUi.getState().notify('Objetivo cumprido: 3 moedas a mais', 'reward'); break
     case 'win': celebrate(); break
   }
 }
@@ -99,8 +105,18 @@ function celebrate(): void {
 function schedule(fx: readonly FxCue[]): void {
   let combo = 0
   let gains = 0
+  let tally: Extract<ArcadeEvent, { type: 'tally' }> | null = null
+  let tallyAt = 0
   for (const { at, event } of fx) {
     if (event.type === 'combo') combo = event.value
+    if (event.type === 'tally') { tally = event; tallyAt = at }
+    // O total da sequência sobe quando a conta termina, não junto com os outros ganhos.
+    if (event.type === 'score' && tally && event.delta === tally.total && event.column === tally.column) {
+      const done = tallyAt + tallyLength(tally.steps.length) - 900
+      later(done, () => { perform(event, 12) })
+      tally = null
+      continue
+    }
     // Vários ganhos no mesmo lance sobem em escadinha em vez de empilhar.
     const extra = event.type === 'score' && event.delta > 0 ? gains++ * 130 : 0
     const level = combo + gains
