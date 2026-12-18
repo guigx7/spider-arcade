@@ -4,7 +4,7 @@ import { burst } from '../../animation/particles'
 import { kick } from '../../animation/energy'
 import { DECKS } from '../../art/cardArt'
 import { backUrl, faceUrl } from '../../art/sprites'
-import { ACHIEVEMENTS, levelOf } from '../../modes/progress'
+import { ACHIEVEMENTS, levelOf, PROGRESSION } from '../../modes/progress'
 import { play } from '../../services/audio'
 import { useGame, type Outcome } from '../../store/gameStore'
 import type { Session } from '../../store/session'
@@ -48,7 +48,7 @@ export function VictoryDialog({ session, outcome, onQuit }: { session: Session; 
   const theme = useSettings((s) => s.theme)
   const from = levelOf(award.before)
   const to = levelOf(award.after)
-  const leveled = to.level > from.level
+  const leveled = PROGRESSION && to.level > from.level
   const facts = [
     { label: 'Tempo', value: formatTime(result.time), best: records.time },
     { label: 'Movimentos', value: formatNumber(result.moves), best: records.moves },
@@ -96,7 +96,7 @@ export function VictoryDialog({ session, outcome, onQuit }: { session: Session; 
         play('win')
         kick(3)
         sparkAt(levelRef.current, [css('--reward'), css('--selected'), css('--primary'), '#fff6dc'], 46)
-      } else if (i === after + 3 && award.achievements.length > 0) play('reward')
+      } else if (PROGRESSION && i === after + 3 && award.achievements.length > 0) play('reward')
     }
     played.current = beat
   }, [beat, facts.length, after, stars, records.score, leveled, award.achievements.length])
@@ -151,12 +151,12 @@ export function VictoryDialog({ session, outcome, onQuit }: { session: Session; 
       {dailyStreak !== null && dailyStreak > 0 && (
         <p className="streak-line" data-on={recordShown || undefined}><PixelIcon name="flame" />{dailyStreak === 1 ? '1 dia seguido' : `${dailyStreak} dias seguidos`}</p>
       )}
-      <div className="xp" data-on={xpShown || undefined}>
+      {PROGRESSION && <div className="xp" data-on={xpShown || undefined}>
         <span className="xp-level">Nível {xpShown && leveled ? to.level : from.level}</span>
         <span className="xp-bar"><i style={{ '--from': startFill, '--to': xpShown ? endFill : startFill } as React.CSSProperties} /></span>
         <span className="xp-gain">+{xpShown ? <CountUp value={award.gained} from={0} duration={0.9} /> : 0} exp.</span>
-      </div>
-      {leveled && (
+      </div>}
+      {PROGRESSION && leveled && (
         <div ref={levelRef} className="level-up" data-on={levelShown || undefined}>
           <b>Nível {to.level}!</b>
           {award.decks.map((deck) => (
@@ -170,7 +170,7 @@ export function VictoryDialog({ session, outcome, onQuit }: { session: Session; 
           ))}
         </div>
       )}
-      {award.achievements.length > 0 && (
+      {PROGRESSION && award.achievements.length > 0 && (
         <ul className="badges" data-on={extrasShown || undefined} aria-label="Conquistas novas">
           {award.achievements.map((a, i) => (
             <li key={a} title={ACHIEVEMENTS[a].text} style={{ '--i': i } as React.CSSProperties}><PixelIcon name="trophy" /><b>{ACHIEVEMENTS[a].name}</b><small>{ACHIEVEMENTS[a].text}</small></li>

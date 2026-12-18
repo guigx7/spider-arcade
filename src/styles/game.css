@@ -185,13 +185,13 @@
 @keyframes foil { from { background-position: 0 0; } to { background-position: -162.5% 0; } }
 
 /* No baralho escuro, queimar a cor não aparece: a folha acende em vez de escurecer. */
-:root:is([data-deck='escuro'], [data-deck='neon'], [data-deck='abissal'], [data-deck='celeste']) .card-holo { mix-blend-mode: screen; opacity: 0.6; background-image: linear-gradient(115deg, #000 20%, #7a2c68 32%, #2f3f9c 42%, #1c7a5d 52%, #7d6a22 62%, #000 74%); }
+:root:is([data-deck='escuro'], [data-deck='neon'], [data-deck='abissal'], [data-deck='celeste'], [data-deck='dourado']) .card-holo { mix-blend-mode: screen; opacity: 0.6; background-image: linear-gradient(115deg, #000 20%, #7a2c68 32%, #2f3f9c 42%, #1c7a5d 52%, #7d6a22 62%, #000 74%); }
 
 /* Brilho que atravessa a carta recém-revelada. */
 .card-glint { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
   background: linear-gradient(110deg, transparent 38%, rgb(255 255 255 / 0.75) 47%, rgb(255 255 255 / 0.25) 54%, transparent 60%) 0 0 / 300% 100% no-repeat; animation: glint 420ms ease-out both;
 }
-:root:is([data-deck='escuro'], [data-deck='neon'], [data-deck='abissal'], [data-deck='celeste']) .card-glint { opacity: 0.4; }
+:root:is([data-deck='escuro'], [data-deck='neon'], [data-deck='abissal'], [data-deck='celeste'], [data-deck='dourado']) .card-glint { opacity: 0.4; }
 @keyframes glint { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .card[data-cheer] .card-body { --ring: var(--reward); --ring-w: 3px; animation: card-cheer 300ms cubic-bezier(0.3, 1.8, 0.5, 1); }
 @keyframes card-cheer { 40% { scale: 1.12; rotate: -4deg; filter: brightness(1.3); } }

@@ -1,5 +1,5 @@
 import { DECKS, type DeckId } from '../../art/cardArt'
-import { DECK_LEVEL, deckOpen, levelOf } from '../../modes/progress'
+import { DECK_LEVEL, deckOpen, levelOf, PROGRESSION } from '../../modes/progress'
 import { useProgress } from '../../store/progressStore'
 import { faceUrl, backUrl } from '../../art/sprites'
 import { install, needsManualInstall, useCanInstall } from '../../services/install'
@@ -56,7 +56,7 @@ export function SettingsPanel() {
               )
             })}
           </div>
-          <p className="setting-note">Nível {level}. Vença partidas para ganhar experiência e liberar baralhos.</p>
+          {PROGRESSION && <p className="setting-note">Nível {level}. Vença partidas para ganhar experiência e liberar baralhos.</p>}
         </fieldset>
       </section>
       <section className="panel">

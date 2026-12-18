@@ -1,3 +1,4 @@
+import { PROGRESSION } from '../../modes/progress'
 import { useEffect } from 'react'
 import { ACHIEVEMENTS } from '../../modes/progress'
 import { play } from '../../services/audio'
@@ -6,6 +7,10 @@ import { PixelIcon } from '../ui/PixelIcon'
 
 /** Conquista ganha no meio da partida: um selo desce do topo, um por vez. */
 export function AchievementLayer() {
+  return PROGRESSION ? <AchievementQueue /> : null
+}
+
+function AchievementQueue() {
   const current = useProgress((s) => s.queue[0])
   useEffect(() => {
     if (!current) return

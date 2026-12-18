@@ -41,9 +41,15 @@ export function levelOf(xp: number): Level {
 }
 
 /** Baralhos que se ganham subindo de nível; os demais vêm liberados. */
+/**
+ * Níveis, experiência e conquistas ficam desligados até o jogo ter backend:
+ * a lógica continua aqui, mas nada disso aparece nem tranca baralho.
+ */
+export const PROGRESSION = false
+
 export const DECK_LEVEL: Partial<Record<DeckId, number>> = { abissal: 2, floresta: 3, celeste: 5, relogio: 7 }
 
-export const deckOpen = (deck: DeckId, level: number): boolean => level >= (DECK_LEVEL[deck] ?? 1)
+export const deckOpen = (deck: DeckId, level: number): boolean => !PROGRESSION || level >= (DECK_LEVEL[deck] ?? 1)
 
 export function decksBetween(from: number, to: number): DeckId[] {
   return (Object.entries(DECK_LEVEL) as [DeckId, number][]).filter(([, l]) => l > from && l <= to).map(([d]) => d)

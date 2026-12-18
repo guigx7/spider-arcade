@@ -11,16 +11,21 @@ import { ABISSAL } from './abissal.ts'
 import { CELESTE } from './celeste.ts'
 import { FLORESTA } from './floresta.ts'
 import { RELOGIO } from './relogio.ts'
+import { NATAL } from './natal.ts'
+import { MONOCROMO } from './monocromo.ts'
+import { DOURADO } from './dourado.ts'
 export type { BackColors } from './deckArt.ts'
 
 export const CARD_W = 51
 export const CARD_H = 71
 const CORNERS = [3, 2, 1]
 
-export type DeckId = 'claro' | 'escuro' | 'neon' | 'gatos' | 'abissal' | 'celeste' | 'floresta' | 'relogio'
+export type DeckId = 'claro' | 'escuro' | 'neon' | 'gatos' | 'abissal' | 'celeste' | 'floresta' | 'relogio' | 'natal' | 'monocromo' | 'dourado'
 
 /** Baralhos temáticos, cada um num módulo próprio. */
-export const DECK_ART: Partial<Record<DeckId, DeckArt>> = { abissal: ABISSAL, celeste: CELESTE, floresta: FLORESTA, relogio: RELOGIO }
+export const DECK_ART: Partial<Record<DeckId, DeckArt>> = {
+  abissal: ABISSAL, celeste: CELESTE, floresta: FLORESTA, relogio: RELOGIO, natal: NATAL, monocromo: MONOCROMO, dourado: DOURADO,
+}
 
 /**
  * No claro, copas e ouros são vermelhos e espadas e paus escuros. No sombrio, cada
@@ -65,10 +70,11 @@ export const DECKS: Record<DeckId, DeckSkin> = {
     },
   },
   abissal: ABISSAL.skin, celeste: CELESTE.skin, floresta: FLORESTA.skin, relogio: RELOGIO.skin,
+  natal: NATAL.skin, monocromo: MONOCROMO.skin, dourado: DOURADO.skin,
 }
 
 
-function cardBase(face: string, edge: string, shade: string): PixelGrid {
+export function cardBase(face: string, edge: string, shade: string): PixelGrid {
   const g = new PixelGrid(CARD_W, CARD_H)
   g.rect(0, 0, CARD_W, CARD_H, face)
   g.frame(0, 0, CARD_W, CARD_H, edge)
@@ -97,7 +103,7 @@ const LAYOUT: Partial<Record<Rank, readonly (readonly [number, number])[]>> = {
 }
 
 /** Face de um baralho temático: o módulo desenha tudo, menos o índice. */
-function drawArtFace(art: DeckArt, suit: Suit, rank: Rank, compact: boolean): PixelGrid {
+export function drawArtFace(art: DeckArt, suit: Suit, rank: Rank, compact: boolean): PixelGrid {
   const ink = art.skin.ink[suit]
   const paper = art.paper?.(suit) ?? art.skin
   const g = cardBase(paper.face, paper.edge, paper.shade)
