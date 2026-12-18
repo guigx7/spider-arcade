@@ -11,6 +11,8 @@ interface SessionMeta {
   readonly hints: number
   readonly undos: number
   readonly status: PlayStatus
+  /** Tempo de partida (ms) em que cada sequência fechou: o fantasma do recorde. */
+  readonly splits?: readonly number[]
 }
 
 export interface ClassicSession extends SessionMeta {

@@ -14,6 +14,8 @@ export interface DifficultyStats {
   readonly bestScore: number | null
   readonly bestTime: number | null
   readonly fewestMoves: number | null
+  /** Quando cada sequência fechou na vitória mais rápida: o fantasma. */
+  readonly splits: readonly number[] | null
 }
 
 export interface GameResult {
@@ -22,6 +24,7 @@ export interface GameResult {
   readonly time: number
   readonly moves: number
   readonly runs: number
+  readonly splits?: readonly number[]
 }
 
 export interface DailyResult extends GameResult { readonly suits: SuitCount; readonly attempts: number }
@@ -47,7 +50,7 @@ export interface StatsData {
 export interface Records { readonly score: boolean; readonly time: boolean; readonly moves: boolean; readonly previousBest: number | null }
 
 const EMPTY: DifficultyStats = {
-  played: 0, won: 0, streak: 0, bestStreak: 0, runs: 0, time: 0, bestScore: null, bestTime: null, fewestMoves: null,
+  played: 0, won: 0, streak: 0, bestStreak: 0, runs: 0, time: 0, bestScore: null, bestTime: null, fewestMoves: null, splits: null,
 }
 const EMPTY_ARCADE: ArcadeStats = { played: 0, cleared: 0, bestRound: 0, bestScore: 0, bestCombo: 0 }
 export const emptyStats = (): StatsData => ({
@@ -68,6 +71,9 @@ function merge<T extends object>(base: T, raw: unknown): T {
 const isDaily = (v: unknown): v is DailyResult =>
   isRecord(v) && typeof v['won'] === 'boolean' && ['score', 'time', 'moves', 'runs', 'suits', 'attempts'].every((k) => typeof v[k] === 'number')
 
+const isSplits = (v: unknown): v is number[] => Array.isArray(v) && v.length === 8 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)
+const tier = (raw: unknown): DifficultyStats => ({ ...merge(EMPTY, raw), splits: isRecord(raw) && isSplits(raw['splits']) ? raw['splits'] : null })
+
 function restore(): StatsData {
   const raw = load('stats')
   if (!isRecord(raw)) return emptyStats()
@@ -75,7 +81,7 @@ function restore(): StatsData {
   const by = isRecord(raw['arcadeBy']) ? raw['arcadeBy'] : {}
   const daily = isRecord(raw['daily']) ? Object.entries(raw['daily']).filter((e): e is [string, DailyResult] => isDaily(e[1])) : []
   return {
-    classic: { 1: merge(EMPTY, c['1']), 2: merge(EMPTY, c['2']), 4: merge(EMPTY, c['4']) },
+    classic: { 1: tier(c['1']), 2: tier(c['2']), 4: tier(c['4']) },
     daily: Object.fromEntries(daily),
     arcade: merge(EMPTY_ARCADE, raw['arcade']),
     // Recordes de antes das dificuldades contam como Normal.
@@ -107,6 +113,7 @@ export function addClassic(s: DifficultyStats, r: GameResult): { next: Difficult
       bestScore: r.won ? Math.max(s.bestScore ?? 0, r.score) : s.bestScore,
       bestTime: r.won ? lower(s.bestTime, r.time) : s.bestTime,
       fewestMoves: r.won ? lower(s.fewestMoves, r.moves) : s.fewestMoves,
+      splits: records.time && r.splits?.length === 8 ? r.splits : s.splits,
     },
   }
 }

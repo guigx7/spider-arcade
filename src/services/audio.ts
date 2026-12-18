@@ -6,7 +6,7 @@ import { useSettings } from '../store/settingsStore.ts'
  */
 export type SoundId =
   | 'select' | 'move' | 'dealCard' | 'flip' | 'invalid' | 'run' | 'gain' | 'lose' | 'win' | 'defeat'
-  | 'button' | 'hint' | 'undo' | 'power' | 'combo' | 'reward' | 'comboBreak' | 'milestone'
+  | 'button' | 'hint' | 'undo' | 'power' | 'combo' | 'reward' | 'comboBreak' | 'milestone' | 'runCard' | 'runDone'
 
 interface Tone {
   readonly at?: number
@@ -133,6 +133,20 @@ export function play(id: SoundId, level = 0): void {
       tone(sfx, { f: midi(48), to: midi(60), d: 0.45, v: 0.22, w: 'triangle' })
       swish(6000, 0.25, 0.2, 0.05)
       break
+    case 'runCard': {
+      // Escala maior que sobe a cada carta que pousa na pilha.
+      const scale = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21]
+      const n = 72 + (scale[Math.min(level, 12)] ?? 21)
+      tone(sfx, { f: midi(n), d: 0.07, v: 0.07, w: 'triangle' })
+      tone(sfx, { at: 0.02, f: midi(n + 12), d: 0.05, v: 0.03, w: 'sine' })
+      swish(5200, 0.03, 0.08)
+      break
+    }
+    case 'runDone':
+      seq([84, 88, 91, 96].map((n) => n + Math.min(level, 7)), 0.05, 0.3, 0.1)
+      tone(sfx, { f: midi(48 + Math.min(level, 7)), to: midi(60 + Math.min(level, 7)), d: 0.4, v: 0.24, w: 'triangle' })
+      swish(7000, 0.2, 0.16, 0.04)
+      break
     case 'reward': seq([79, 83, 86, 91], 0.07, 0.22, 0.1, 'triangle'); break
     case 'win':
       seq([60, 64, 67, 72, 67, 72, 76, 79, 76, 79, 84, 88], 0.095, 0.24, 0.12)
@@ -150,6 +164,36 @@ const CHORDS = [[50, 57, 60, 65], [46, 53, 58, 62], [53, 57, 60, 67], [48, 55, 5
 const STEP = 60 / 84 / 2
 let nextStep = 0
 let stepIndex = 0
+/** Camadas pedidas pela partida (0 a 3) e as que já estão tocando. */
+let targetLayer = 0
+let activeLayer = 0
+
+/**
+ * Engrossa a trilha conforme a partida avança. Cumulativo:
+ * 0 pad, baixo e melodia; 1 + chimbal; 2 + bumbo e caixa; 3 + arpejo e baixo em oitavas.
+ * Subir entra no próximo início de compasso; descer corta na hora.
+ */
+export function setMusicLayer(level: number): void {
+  targetLayer = Math.max(0, Math.min(3, Math.round(level) || 0))
+  if (targetLayer < activeLayer) activeLayer = targetLayer
+}
+
+/** Ruído filtrado agendado em tempo absoluto do AudioContext, no bus da trilha. */
+function noiseAt(t: number, type: BiquadFilterType, freq: number, d: number, v: number, q = 1): void {
+  if (!ctx) return
+  const src = ctx.createBufferSource()
+  const filter = ctx.createBiquadFilter()
+  const env = ctx.createGain()
+  src.buffer = noiseBuffer
+  filter.type = type
+  filter.Q.value = q
+  filter.frequency.setValueAtTime(freq, t)
+  env.gain.setValueAtTime(0.0001, t)
+  env.gain.exponentialRampToValueAtTime(v, t + 0.002)
+  env.gain.exponentialRampToValueAtTime(0.0001, t + d)
+  src.connect(filter).connect(env).connect(music)
+  src.start(t, Math.random() * 0.3, d + 0.02)
+}
 
 function startMusic(): void {
   nextStep = (ctx?.currentTime ?? 0) + 0.3
@@ -169,13 +213,36 @@ function startMusic(): void {
 function scheduleStep(i: number, t: number): void {
   const chord = CHORDS[Math.floor(i / 16) % CHORDS.length] as readonly number[]
   const beat = i % 16
+  if (beat === 0) activeLayer = targetLayer
+  const root = chord[0] as number
   if (beat === 0) {
     chord.forEach((n) => { tone(music, { f: midi(n + 12), d: STEP * 15, v: 0.05, w: 'triangle' }, t) })
   }
-  if (beat % 8 === 0 || beat === 6) tone(music, { f: midi((chord[0] as number) - 12), d: STEP * 3, v: 0.3, w: 'triangle' }, t)
+  if (activeLayer >= 3) {
+    // Baixo andando em oitavas alternadas.
+    if (beat % 2 === 0) tone(music, { f: midi(root - (beat % 4 === 0 ? 12 : 0)), d: STEP * 1.6, v: 0.26, w: 'triangle' }, t)
+  } else if (beat % 8 === 0 || beat === 6) {
+    tone(music, { f: midi(root - 12), d: STEP * 3, v: 0.3, w: 'triangle' }, t)
+  }
   const note = chord[[0, 2, 1, 3, 2, 1, 3, 2][i % 8] as number] as number
   if (beat % 2 === 0 || Math.random() < 0.25) tone(music, { f: midi(note + 12), d: STEP * 0.9, v: 0.055 }, t)
   if (beat % 4 === 2 && Math.random() < 0.45) {
     tone(music, { f: midi((chord[Math.floor(Math.random() * 4)] as number) + 24), d: STEP * 2.5, v: 0.05, w: 'sine' }, t)
+  }
+
+  // Nível 1: chimbal nos contratempos.
+  if (activeLayer >= 1 && beat % 2 === 1) noiseAt(t, 'highpass', 7500, 0.035, 0.05, 0.7)
+  // Nível 2: bumbo nos tempos 0 e 8, caixa nos 4 e 12.
+  if (activeLayer >= 2) {
+    if (beat === 0 || beat === 8) tone(music, { f: 150, to: 45, d: 0.16, v: 0.22, w: 'sine' }, t)
+    if (beat === 4 || beat === 12) {
+      noiseAt(t, 'bandpass', 1900, 0.11, 0.08, 0.9)
+      tone(music, { f: 220, to: 170, d: 0.06, v: 0.05, w: 'triangle' }, t)
+    }
+  }
+  // Nível 3: arpejo uma oitava acima nos passos ímpares.
+  if (activeLayer >= 3 && beat % 2 === 1) {
+    const arp = chord[[0, 1, 2, 3, 2, 1, 3, 1][(beat >> 1) % 8] as number] as number
+    tone(music, { f: midi(arp + 24), d: STEP * 0.8, v: 0.035, w: 'triangle' }, t)
   }
 }

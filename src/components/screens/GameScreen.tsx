@@ -184,6 +184,7 @@ function Hud({ session, onPause }: { session: Session; onPause: () => void }) {
         <div className="meter" data-alert={(arcade && arcade.movesLeft <= 10) || undefined}>
           <dt>{arcade ? 'Restam' : <Label full="Movimentos" short="Mov." />}</dt>
           <dd><CountUp value={arcade ? arcade.movesLeft : snapshot.moves} duration={0.2} /></dd>
+          {!arcade && <RhythmBadge />}
         </div>
         {session.kind === 'arcade' && arcade
           ? (
@@ -197,6 +198,25 @@ function Hud({ session, onPause }: { session: Session; onPause: () => void }) {
       </dl>
       <Button icon={<PixelIcon name="pause" />} aria-label="Pausar" onClick={onPause} />
     </header>
+  )
+}
+
+/** Nível do calor no Clássico, pelo ritmo de jogadas boas. */
+const rhythmHeat = (rhythm: number): number => (rhythm >= 16 ? 3 : rhythm >= 10 ? 2 : rhythm >= 5 ? 1 : 0)
+
+/** Selo de ritmo no Clássico: aparece a partir de 3 jogadas boas seguidas e aquece a mesa. */
+function RhythmBadge() {
+  const rhythm = useBoard((s) => s.rhythm)
+  const heat = rhythmHeat(rhythm)
+  useEffect(() => {
+    document.documentElement.dataset['heat'] = String(heat)
+    return () => { delete document.documentElement.dataset['heat'] }
+  }, [heat])
+  if (rhythm < 3) return null
+  return (
+    <span className="rhythm" data-heat={heat} key={rhythm} aria-label={`Ritmo ${rhythm}`}>
+      <PixelIcon name="flame" />{rhythm}
+    </span>
   )
 }
 

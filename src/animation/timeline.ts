@@ -29,7 +29,7 @@ export interface Timeline {
   readonly end: number
 }
 
-export const DUR = { move: 190, moveStep: 14, settle: 190, invalid: 230, flip: 260, deal: 300, dealStep: 48, introStep: 26, cheer: 240, cheerStep: 17, run: 420, runStep: 32 } as const
+export const DUR = { move: 190, moveStep: 14, settle: 190, invalid: 230, flip: 260, deal: 300, dealStep: 48, introStep: 26, cheer: 260, cheerStep: 22, run: 560, runStep: 64 } as const
 
 export interface Pace { readonly scale: number }
 /** scale 0 = sem movimento. */

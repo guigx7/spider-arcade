@@ -3,6 +3,8 @@
 @import './components.css' layer(components);
 @import './game.css' layer(components);
 @import './screens.css' layer(components);
+@import './daily.css' layer(components);
+@import './progress.css' layer(components);
 
 /* Tokens do guia de identidade. Os valores de cor vêm do tema ativo (themes.ts). */
 @theme inline {

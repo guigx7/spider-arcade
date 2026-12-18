@@ -122,7 +122,12 @@ export const PlayingCard = memo(function PlayingCard(p: PlayingCardProps) {
         animate(my, ty, { ...timing, ease: easeY, onComplete: done }),
       )
       if (style === 'run') {
-        track(animate(tilt, [tilt.get(), tx < mx.get() ? -360 : 360], { ...timing, ease: EASE_RUN, onComplete: () => { tilt.jump(0) } }))
+        // Sobe num arco, cresce no meio do voo e gira uma volta antes de pousar na pilha.
+        track(
+          animate(tilt, [tilt.get(), tx < mx.get() ? -360 : 360], { ...timing, ease: EASE_RUN, onComplete: () => { tilt.jump(0) } }),
+          animate(hop, [0, -Math.min(layout.cardH * 0.7, distance * 0.22), 0], { ...timing, ease: 'easeInOut' }),
+          animate(pop, [1, 1.22, 1], { ...timing, ease: 'easeInOut' }),
+        )
       } else if (style === 'deal') {
         track(animate(tilt, [0, dx < 0 ? -16 : 10, 0], { ...timing, ease: 'easeInOut' }))
       } else if (Math.abs(dx) > 2) {

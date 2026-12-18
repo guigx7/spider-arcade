@@ -16,6 +16,12 @@ interface BoardStore {
   readonly focusVisible: boolean
   readonly targeting: PowerId | null
   readonly shake: { readonly ids: readonly number[]; readonly key: number } | null
+  /** Espaços de sequência acesos: só acendem quando a última carta pousa. */
+  readonly lit: number
+  /** Ritmo do Clássico: jogadas boas seguidas, sem desfazer. */
+  readonly rhythm: number
+  /** Colunas liberadas nesta partida (para a conquista). */
+  readonly frees: number
   patch(patch: Partial<Omit<BoardStore, 'patch' | 'reset' | 'reject'>>): void
   reject(ids: readonly number[]): void
   reset(): void
@@ -23,7 +29,7 @@ interface BoardStore {
 
 const INITIAL = {
   selection: null, dragging: false, dropColumn: null, hint: null, hintStep: 0,
-  focus: { column: 0, index: 0 }, focusVisible: false, targeting: null, shake: null,
+  focus: { column: 0, index: 0 }, focusVisible: false, targeting: null, shake: null, lit: 0, rhythm: 0, frees: 0,
 } as const
 
 let shakes = 0

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { computeLayout, placeCards, setLiveBoard, type BoardLayout } from '../../animation/layout'
-import { freezeTimeline } from '../../animation/timeline'
+import { currentPace, freezeTimeline } from '../../animation/timeline'
 import { RANK_NAME, SUIT_NAME } from '../../game/constants'
 import { movableStart, validateDeal } from '../../game/rules'
 import type { Card } from '../../game/types'
@@ -15,6 +15,10 @@ import { PlayingCard, type CardMark } from './PlayingCard'
 import { useBoardPointer } from './useBoardPointer'
 import { TableEmblem } from './TableEmblem'
 import { Web } from './Web'
+import { PixelIcon } from '../ui/PixelIcon'
+import { useStats } from '../../store/statsStore'
+import { useGame } from '../../store/gameStore'
+import type { SuitCount } from '../../game/types'
 
 const MODE_NAME = { classic: 'Clássico', daily: 'Desafio diário', arcade: 'Arcade' } as const
 
@@ -59,6 +63,7 @@ export function Board({ session }: { session: Session }) {
       data-autofocus
     >
       <TableEmblem className="board-web" />
+      <span className="board-spider" aria-hidden="true"><PixelIcon name="spider" /></span>
       {layout && <BoardContents session={session} layout={layout} />}
     </div>
   )
@@ -103,11 +108,7 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
 
   return (
     <>
-      {layout.slots.map((slot, i) => (
-        <div key={i} className="run-slot" style={{ left: slot.x, top: slot.y, width: layout.cardW * layout.slotScale, height: layout.cardH * layout.slotScale }}>
-          <Web rings={3} />
-        </div>
-      ))}
+      <RunSlots layout={layout} done={table.completed.length} ghost={session.kind === 'classic' ? session.config.suits : null} />
       {!layout.compact && layout.width > 900 && (
         <p className="board-tag" style={{ top: layout.slots[0]?.y, height: layout.cardH * layout.slotScale }}>
           {MODE_NAME[session.kind]}
@@ -185,6 +186,69 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
       <TableReader columns={table.columns} />
     </>
   )
+}
+
+/**
+ * Os 8 espaços do topo são o contador da partida: cada um acende quando a
+ * última carta da sequência pousa, os acesos pulsam juntos e o próximo
+ * vazio fica mais inquieto conforme a vitória se aproxima.
+ */
+function RunSlots({ layout, done, ghost }: { layout: BoardLayout; done: number; ghost: SuitCount | null }) {
+  const lit = useBoard((s) => s.lit)
+  const splits = useStats((s) => (ghost ? s.classic[ghost].splits : null))
+  // Quantas sequências a sua vitória mais rápida já tinha a esta altura.
+  const ghostRuns = useGame((s) => (splits ? splits.filter((t) => t <= s.elapsed).length : 0))
+  const shown = Math.min(lit, done)
+  const before = useRef(shown)
+  const refs = useRef<(HTMLDivElement | null)[]>([])
+
+  useEffect(() => {
+    // Desfazer, recomeçar ou retomar: acende o que está na mesa, sem festa.
+    if (lit > done) useBoard.getState().patch({ lit: done })
+    if (done <= lit) return
+    // Se a festa da sequência não vier (lance desfeito no meio), acende mesmo assim.
+    const timer = setTimeout(() => { if (useBoard.getState().lit < done) useBoard.getState().patch({ lit: done }) }, 4000)
+    return () => { clearTimeout(timer) }
+  }, [lit, done])
+
+  useEffect(() => { useBoard.getState().patch({ lit: done }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const grew = shown > before.current
+    before.current = shown
+    if (!grew || currentPace().scale === 0) return
+    // Onda pelos acesos, da esquerda até o recém-chegado.
+    refs.current.slice(0, shown).forEach((element, i) => {
+      element?.animate(
+        [{ transform: 'none' }, { transform: 'translateY(-5px) scale(1.14)', filter: 'brightness(1.8)' }, { transform: 'none' }],
+        { duration: 380, delay: i * 55, easing: 'cubic-bezier(0.3, 1.6, 0.5, 1)' },
+      )
+    })
+  }, [shown])
+
+  // A teia do fundo se tece conforme as sequências acendem, e a aranha desce pelo fio.
+  useEffect(() => {
+    const board = refs.current[0]?.parentElement
+    board?.style.setProperty('--weave', String(shown / 8))
+  }, [shown])
+
+  const tension = shown >= 7 ? 2 : shown >= 5 ? 1 : 0
+  return layout.slots.map((slot, i) => (
+    <div
+      key={i}
+      ref={(element) => { refs.current[i] = element }}
+      className="run-slot"
+      data-run={i}
+      data-lit={i < shown || undefined}
+      data-next={i === shown || undefined}
+      data-tension={i === shown && tension > 0 ? tension : undefined}
+      data-ghost={(splits && i === ghostRuns - 1 && ghostRuns > shown) || undefined}
+      title={splits && i === ghostRuns - 1 && ghostRuns > shown ? 'Seu recorde já estava aqui' : undefined}
+      style={{ left: slot.x, top: slot.y, width: layout.cardW * layout.slotScale, height: layout.cardH * layout.slotScale, '--i': i } as React.CSSProperties}
+    >
+      <Web rings={3} />
+    </div>
+  ))
 }
 
 /** Versão em texto da mesa para leitores de tela. */

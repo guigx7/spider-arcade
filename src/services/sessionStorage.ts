@@ -26,6 +26,7 @@ interface SavedLog {
   readonly elapsed: number
   readonly hints: number
   readonly undos: number
+  readonly splits?: readonly number[]
 }
 
 export interface SavedHeader { readonly kind: SessionKind; readonly savedAt: number }
@@ -33,7 +34,7 @@ export interface SavedHeader { readonly kind: SessionKind; readonly savedAt: num
 export function saveSession(session: Session, elapsed: number): void {
   const log: SavedLog = {
     id: session.id, actions: session.history.actions, cursor: session.history.cursor, elapsed: Math.round(elapsed),
-    hints: session.hints, undos: session.undos,
+    hints: session.hints, undos: session.undos, splits: session.splits ?? [],
   }
   const head = { v: versionOf(session.kind), kind: session.kind, savedAt: Date.now() }
   switch (session.kind) {
@@ -61,7 +62,8 @@ function readLog(raw: unknown): SavedLog | null {
   if (typeof id !== 'string' || !Array.isArray(actions) || !actions.every(isAction)) return null
   const numbers = [cursor, elapsed, hints, undos]
   if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)) return null
-  return { id, actions, cursor: cursor as number, elapsed: elapsed as number, hints: hints as number, undos: undos as number }
+  const splits = Array.isArray(raw['splits']) ? raw['splits'].filter((n): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0) : []
+  return { id, actions, cursor: cursor as number, elapsed: elapsed as number, hints: hints as number, undos: undos as number, splits }
 }
 
 function isAction(a: unknown): boolean {
@@ -77,7 +79,7 @@ export function loadSession(kind: SessionKind): Restored | null {
   const raw = readEnvelope(kind)
   const log = raw && readLog(raw['log'])
   if (!raw || !log) return null
-  const meta = { id: log.id, hints: log.hints, undos: log.undos, status: 'playing' as const }
+  const meta = { id: log.id, hints: log.hints, undos: log.undos, status: 'playing' as const, splits: log.splits ?? [] }
 
   if (kind === 'arcade') {
     const run = readRun(raw['run'])

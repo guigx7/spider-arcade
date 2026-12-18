@@ -101,16 +101,7 @@
 .daily-today h2::first-letter { text-transform: uppercase; }
 .daily-level { font-weight: 600; margin-top: -0.6rem; }
 .pixel-icon { width: 24px; height: 24px; flex: none; }
-.streak { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; & svg { color: var(--danger); } }
 .daily-history { grid-column: 1 / -1; & table { width: 100%; text-align: left; font-variant-numeric: tabular-nums; } & th { font-weight: 500; color: var(--muted); padding-bottom: 0.4rem; } & td { padding: 0.45rem 0; border-top: 2px solid color-mix(in srgb, var(--line) 45%, transparent); } }
-.calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-variant-numeric: tabular-nums;
-  & li { display: grid; place-items: center; aspect-ratio: 1.25; border-radius: 5px; background: #100d20; color: var(--muted); font-weight: 600; }
-  & .calendar-head { aspect-ratio: auto; background: none; font-size: 0.85rem; font-weight: 500; }
-  & [data-state='won'] { background: var(--reward); color: #33200b; box-shadow: 0 3px 0 var(--reward-deep); }
-  & [data-state='today'] { outline: 2px solid var(--reward); color: var(--text); }
-  & [data-state='future'] { opacity: 0.35; }
-}
-
 .arcade-home { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1.25rem; align-items: stretch; }
 .arcade-start { grid-column: 1 / -1; display: grid; gap: 1.4rem; border-color: var(--danger); }
 .track { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px;

@@ -1,0 +1,126 @@
+/* ---------- Desafio diário: chama da sequência e calendário do mês ---------- */
+
+/* Chama */
+.ember-block { display: flex; align-items: center; gap: 1rem; padding: 0.75rem 0.9rem; border-radius: 6px; background: #100d20; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--line) 40%, transparent); }
+.ember-art { position: relative; flex: none; display: grid; place-items: end center; width: 104px; height: 112px;
+  & svg { display: block; width: var(--flame-w, 72px); height: auto; overflow: visible; image-rendering: pixelated; }
+}
+.ember-block[data-tier='0'] { --flame-w: 64px; }
+.ember-block[data-tier='1'] { --flame-w: 44px; }
+.ember-block[data-tier='2'] { --flame-w: 70px; }
+.ember-block[data-tier='3'] { --flame-w: 96px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--danger) 55%, transparent), 0 0 24px -6px color-mix(in srgb, var(--danger) 70%, transparent); }
+
+.flame-outer { fill: var(--danger); }
+.flame-mid { fill: var(--reward); }
+.flame-core { fill: var(--card); }
+.ember-ash { fill: #5d5878; }
+.ember-glow { fill: color-mix(in srgb, var(--danger) 45%, #5d5878); animation: ember-breath 2.4s steps(3) infinite; }
+
+/* Dois quadros espelhados alternando em degraus, mais um balanço de altura. */
+.flame-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: flame-sway 0.66s steps(1) infinite; }
+.flame-a { animation: flame-frame 0.44s steps(1) infinite; }
+.flame-b { animation: flame-frame 0.44s -0.22s steps(1) infinite; }
+.ember-block[data-tier='3'] .flame-sway { animation-duration: 0.44s; }
+.ember-block[data-tier='3'] .flame-a { animation-duration: 0.3s; }
+.ember-block[data-tier='3'] .flame-b { animation-duration: 0.3s; animation-delay: -0.15s; }
+
+@keyframes flame-frame { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes flame-sway {
+  0% { transform: scale(1, 1); }
+  33% { transform: scale(0.94, 1.07); }
+  66% { transform: scale(1.04, 0.95); }
+}
+@keyframes ember-breath { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+/* Faíscas da chama grande */
+.spark { position: absolute; bottom: 30%; left: calc(22% + var(--i) * 13%); width: 4px; height: 4px; background: var(--reward); box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 60%, transparent);
+  animation: spark-rise 1.3s calc(var(--i) * -0.27s) steps(7) infinite; }
+.spark:nth-child(even) { background: var(--card); animation-duration: 1.05s; }
+@keyframes spark-rise {
+  0% { transform: translate(0, 0); opacity: 1; }
+  50% { transform: translate(-6px, -44px); opacity: 1; }
+  100% { transform: translate(4px, -88px); opacity: 0; }
+}
+
+.ember-text { display: grid; gap: 0.2rem; min-width: 0; }
+.ember-count { margin: 0; font-family: var(--display); font-size: 1.55rem; font-weight: 600; line-height: 1.1; color: var(--reward); }
+.ember-block[data-tier='0'] .ember-count { color: var(--muted); }
+.ember-block[data-tier='3'] .ember-count { color: var(--danger); text-shadow: 2px 2px 0 #100d20; }
+.ember-note { margin: 0; color: var(--muted); font-weight: 500; }
+
+/* Calendário do mês */
+.month-panel h2 { margin-top: 0; }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; text-align: center; font-variant-numeric: tabular-nums; }
+.month[data-slam] { animation: month-jolt 260ms 690ms steps(4) both; }
+.month > li { position: relative; display: grid; place-items: center; aspect-ratio: 1.1; min-width: 0; border-radius: 5px; background: #100d20; color: var(--muted); font-weight: 600; }
+.month .month-head { aspect-ratio: auto; background: none; font-size: 0.85rem; font-weight: 500; }
+.month .month-blank { background: none; }
+.month [data-state='missed'] { opacity: 0.55; }
+.month [data-state='future'] { opacity: 0.3; }
+.month [data-state='lost'] { color: var(--text); }
+.month [data-state='won'] { color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.month [data-today] { outline: 2px solid var(--reward); outline-offset: 1px; color: var(--text); opacity: 1; }
+.month [data-today]::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; background: var(--reward); }
+.month-num { position: relative; z-index: 0; }
+.month-mark { position: absolute; bottom: 1px; right: 4px; font-size: 0.8rem; line-height: 1; color: var(--danger); }
+
+/* Carimbo: selo quadrado em pixel com cantos cortados, levemente girado */
+.stamp { position: absolute; inset: 9%; z-index: 1; display: grid; place-items: center; color: #33200b; background: var(--reward);
+  clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px));
+  box-shadow: inset 0 0 0 2px var(--reward-deep);
+  transform: rotate(var(--rot, -6deg));
+  animation: stamp-in 260ms calc(120ms + var(--i, 0) * 45ms) cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.stamp .pixel-icon { width: 62%; height: 62%; max-width: 26px; max-height: 26px; }
+.stamp[data-fresh] { z-index: 2; animation: stamp-slam 520ms 400ms cubic-bezier(0.5, 0, 0.75, 0) both; }
+@keyframes stamp-in { from { transform: rotate(calc(var(--rot, 0deg) - 20deg)) scale(0.3); opacity: 0; } }
+@keyframes stamp-slam {
+  0% { transform: rotate(calc(var(--rot, 0deg) - 28deg)) scale(2.4); opacity: 0; }
+  20% { opacity: 1; }
+  55% { transform: rotate(calc(var(--rot, 0deg) + 4deg)) scale(0.86); animation-timing-function: steps(2); }
+  75% { transform: rotate(calc(var(--rot, 0deg) - 2deg)) scale(1.08); }
+  100% { transform: rotate(var(--rot, 0deg)) scale(1); opacity: 1; }
+}
+@keyframes month-jolt {
+  25% { transform: translate(2px, 2px); }
+  50% { transform: translate(-2px, 1px); }
+  75% { transform: translate(1px, -1px); }
+  100% { transform: none; }
+}
+
+/* Poeirinha que sobe quando o carimbo bate */
+.dust { position: absolute; z-index: 3; left: calc(50% - 2px); top: calc(50% - 2px); width: 4px; height: 4px; background: color-mix(in srgb, var(--card) 80%, transparent); opacity: 0;
+  --a: calc(var(--j) * 60deg);
+  animation: dust-puff 420ms 690ms steps(5) both; }
+@keyframes dust-puff {
+  0% { opacity: 1; transform: rotate(var(--a)) translateX(10px); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(30px) scale(0.5); }
+}
+
+/* Legenda */
+.month-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0.8rem 0 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--muted);
+  & li { display: flex; align-items: center; gap: 0.35rem; }
+  & .month-mark { position: static; }
+}
+.stamp.stamp-mini { position: relative; inset: auto; width: 18px; height: 18px; animation: none; }
+.legend-today { width: 14px; height: 14px; border-radius: 3px; outline: 2px solid var(--reward); outline-offset: -2px; }
+
+@media (max-width: 480px) {
+  .ember-block { gap: 0.6rem; padding: 0.6rem; }
+  .ember-art { width: 76px; height: 88px; }
+  .ember-block[data-tier='2'] { --flame-w: 56px; }
+  .ember-block[data-tier='3'] { --flame-w: 72px; }
+  .ember-count { font-size: 1.25rem; }
+  .month { gap: 3px; }
+  .month > li { font-size: 0.85rem; }
+  .month .month-head { font-size: 0.7rem; }
+  .month-mark { right: 2px; font-size: 0.7rem; }
+}
+
+/* Movimento reduzido: tudo parado no quadro final */
+:root[data-motion='reduced'] :is(.ember-block, .month, .month-legend) :is(*, *::before, *::after),
+:root[data-motion='reduced'] .month { animation: none !important; }
+:root[data-motion='reduced'] .flame-b, :root[data-motion='reduced'] .spark, :root[data-motion='reduced'] .dust { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.ember-block, .month) :is(*, *::before, *::after), .month { animation: none !important; }
+  .flame-b, .spark, .dust { display: none; }
+}
