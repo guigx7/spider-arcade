@@ -55,7 +55,7 @@ function under(g: PixelGrid, _suit: Suit, rank: Rank, compact: boolean): void {
     for (let k = 0; k < 3; k++) { g.set(x + sx * (k + 1), y + sy * 2, g2); g.set(x + sx * 2, y + sy * (k + 1), g2) }
   }
   // Índices sobre laca limpa.
-  g.rect(3, 3, compact ? 34 : 17, compact ? 24 : 18, LACQUER)
+  g.rect(3, 3, compact ? w - 6 : 17, compact ? 24 : 18, LACQUER)
   if (!compact) g.rect(w - 20, h - 21, 17, 18, LACQUER)
   if (compact) { fan(g, w - 5, h - 5, 13, Math.PI, Math.PI * 1.5); return }
   if (rank >= 11) return

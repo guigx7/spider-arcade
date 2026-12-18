@@ -28,7 +28,7 @@ function under(g: PixelGrid, _suit: Suit, rank: Rank, compact: boolean): void {
   for (let x = 4; x < w - 4; x += 2) { g.set(x, 4, INKC); g.set(x, h - 5, INKC) }
   for (let y = 4; y < h - 4; y += 2) { g.set(4, y, INKC); g.set(w - 5, y, INKC) }
   // Os índices ficam em papel limpo, recortados da moldura pontilhada.
-  g.rect(3, 3, compact ? 34 : 17, compact ? 24 : 18, PAPER)
+  g.rect(3, 3, compact ? w - 6 : 17, compact ? 24 : 18, PAPER)
   if (!compact) g.rect(w - 20, h - 21, 17, 18, PAPER)
   if (compact || rank >= 11 || rank === 1) return
   // Retícula que se desfaz nas quinas livres.

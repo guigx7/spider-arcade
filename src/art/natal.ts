@@ -40,17 +40,30 @@ const HOLLY = [
 ]
 const HOLLY_INK = { o: '#123a22', G: '#5bb07a', g: GREEN, R: '#ff6f7c', r: RED }
 
-/** Borda de bengala doce: listras diagonais vermelhas e brancas, a 2 px da beira. */
-function candyBorder(g: PixelGrid): void {
+/**
+ * Borda de bengala doce: listras diagonais vermelhas e brancas rente à beira,
+ * com um filete por dentro. Nos índices a borda se abre, para o valor e o
+ * naipe ficarem soltos no papel.
+ */
+function candyBorder(g: PixelGrid, compact: boolean): void {
   const { w, h } = g
-  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
-    const ring = x < 4 || y < 4 || x >= w - 4 || y >= h - 4
-    if (!ring) continue
-    // Os índices ficam limpos: a borda passa por fora deles.
+  const line = mix(FACE, SHADE, 0.5)
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    if (x > 2 && y > 2 && x < w - 3 && y < h - 3) continue
     g.set(x, y, Math.floor((x + y) / 3) % 2 === 0 ? RED : '#fff6ee')
   }
-  for (let x = 4; x < w - 4; x++) { g.set(x, 4, mix(FACE, SHADE, 0.5)); g.set(x, h - 5, mix(FACE, SHADE, 0.5)) }
-  for (let y = 4; y < h - 4; y++) { g.set(4, y, mix(FACE, SHADE, 0.5)); g.set(w - 5, y, mix(FACE, SHADE, 0.5)) }
+  g.frame(3, 3, w - 6, h - 6, line)
+  // Clareira dos índices: papel liso e um respiro de 1 px até o valor.
+  const clear = (x: number, y: number, cw: number, ch: number) => {
+    g.rect(x, y, cw, ch, FACE)
+    g.rect(x, y, cw, 1, line)
+    g.rect(x, y, 1, ch, line)
+  }
+  if (compact) { g.rect(1, 1, w - 2, 23, FACE); g.rect(1, 1, w - 2, 1, RED); g.rect(1, 24, w - 2, 1, line); return }
+  clear(1, 1, 19, 15)
+  g.rect(w - 20, h - 16, 19, 15, FACE)
+  g.rect(w - 20, h - 2, 19, 1, line)
+  g.rect(w - 2, h - 16, 1, 15, line)
 }
 
 /** Neve fina no papel: flocos de um pixel, espalhados sem padrão aparente. */
@@ -60,7 +73,7 @@ function flurry(g: PixelGrid, x0: number, y0: number, x1: number, y1: number, co
 
 function under(g: PixelGrid, _suit: Suit, rank: Rank, compact: boolean): void {
   flurry(g, 5, 5, g.w - 5, g.h - 5, mix(FACE, '#9fb4c8', 0.35))
-  candyBorder(g)
+  candyBorder(g, compact)
   if (compact) { g.stamp(HOLLY, 36, 56, HOLLY_INK); return }
   // Azevinho nas quinas livres, fora do índice e longe dos símbolos.
   if (rank < 11) {
