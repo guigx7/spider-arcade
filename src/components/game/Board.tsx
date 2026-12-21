@@ -19,6 +19,7 @@ import { useBoardPointer } from './useBoardPointer'
 import { TableEmblem } from './TableEmblem'
 import { Web } from './Web'
 import { BossSpider } from './BossSpider'
+import { MascotEntrance } from './MascotEntrance'
 import { PixelIcon } from '../ui/PixelIcon'
 import { useStats } from '../../store/statsStore'
 import { useGame } from '../../store/gameStore'
@@ -115,6 +116,10 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
   }, [b.targeting, b.selection, session, table, wild])
 
   const hintMove = b.hint?.kind === 'move' ? b.hint.move : null
+  // Com o espaço do Armazenamento à esquerda do monte, o rótulo do monte anda para a esquerda dele.
+  const stashShown = session.kind === 'arcade' && round !== null
+    && (round.stash !== null || heldNow(arcadeSnapshotOf(session), session.spent).some((h) => h.id === 'storage'))
+  const stockLeft = layout.stock.x - (stashShown ? layout.cardW * layout.stock.scale + 22 : 0)
   const dealError = validateDeal(table)
   const deals = table.stock.length / size
 
@@ -135,6 +140,9 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
       <RunSlots layout={layout} done={table.completed.length} ghost={session.kind === 'classic' ? session.config.suits : null} calm={session.kind === 'arcade'} />
       {session.kind === 'arcade' && session.config.boss && !briefing && (
         <BossSpider key={`${session.run.seed}:${session.run.round}`} boss={session.config.boss} layout={layout} />
+      )}
+      {!(session.kind === 'arcade' && (session.config.boss || briefing)) && (
+        <MascotEntrance key={session.kind === 'arcade' ? `${session.run.seed}:${session.run.round}` : session.kind} layout={layout} />
       )}
       {!layout.compact && layout.width > 900 && !(session.kind === 'arcade' && session.config.boss) && (
         <p className="board-tag" style={{ top: layout.slots[0]?.y, height: layout.cardH * layout.slotScale }}>
@@ -195,7 +203,7 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
           />
         )
       })}
-      {round && session.kind === 'arcade' && <StashSlot layout={layout} card={round.stash} active={b.targeting === STASH} has={heldNow(arcadeSnapshotOf(session), session.spent).some((h) => h.id === 'storage') || round.stash !== null} />}
+      {round && <StashSlot layout={layout} card={round.stash} active={b.targeting === STASH} has={stashShown} />}
       {deals > 0 && (
         <button
           type="button"
@@ -210,7 +218,7 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
         />
       )}
       {!layout.compact && layout.width > 760 && (
-        <p className="stock-label" style={{ right: layout.width - layout.stock.x + 16, top: layout.stock.y, height: layout.cardH * layout.stock.scale }}>
+        <p className="stock-label" style={{ right: layout.width - stockLeft + 16, top: layout.stock.y, height: layout.cardH * layout.stock.scale }}>
           {deals > 0 ? `${table.stock.length} cartas` : 'Baralho vazio'}
           <span>{deals === 1 ? '1 distribuição' : deals > 0 ? `${deals} distribuições` : 'Use só a mesa'}</span>
         </p>

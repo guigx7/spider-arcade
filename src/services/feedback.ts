@@ -1,5 +1,6 @@
 import { columnOffsets, jolt, liveLayout, toScreen } from '../animation/layout.ts'
 import { burst, floatText, webRing } from '../animation/particles.ts'
+import { sequenceBanner, sequencePillar, slotRays } from '../animation/sequenceFx.ts'
 import { currentPace, DUR, type FxCue } from '../animation/timeline.ts'
 import { CONSUMABLES } from '../modes/arcade/content.ts'
 import type { RoundEvent } from '../modes/arcade/types.ts'
@@ -55,10 +56,23 @@ function perform(event: RoundEvent, comboLevel: number): void {
       const colors = [color('--reward'), color('--primary'), '#fff6dc', color('--selected')]
       const pace = currentPace().scale
       webRing(p.x, p.y, color('--reward'), 210, 0.7)
-      // As faíscas acompanham a onda, e a explosão sai quando as cartas decolam.
-      const leave = (13 * DUR.cheerStep + DUR.cheer * 0.5) * pace
-      later(leave, () => { burst({ ...p, count: 46, colors, speed: 420, size: 10, life: 0.9 }) })
       const layout = liveLayout()
+      // Pilar de luz da coluna, do pé da sequência até o alto da mesa.
+      if (layout) {
+        const top = toScreen(0, 0).y
+        sequencePillar(p.x, top, p.y + layout.cardH * 0.6, layout.cardW * 1.25)
+      }
+      // As faíscas acompanham a onda; quando as cartas decolam, clarão, letreiro e chuva de naipes.
+      const leave = (13 * DUR.cheerStep + DUR.cheer * 0.5) * pace
+      later(leave, () => {
+        burst({ ...p, count: 46, colors, speed: 420, size: 10, life: 0.9 })
+        burst({ ...p, count: 30, colors: [color('--reward'), '#fff6dc', color('--danger'), color('--primary')], speed: 520, size: 16, life: 1.4, gravity: 620, spread: Math.PI * 0.9, suits: true })
+        if (layout) {
+          const mid = toScreen(layout.width / 2, layout.columnY + layout.cardH * 0.9)
+          sequenceBanner(mid.x, mid.y, done, layout.slots.length)
+        }
+        kick(1.6)
+      })
       const slot = layout?.slots[event.slot]
       if (layout && slot) {
         const s = toScreen(slot.x + (layout.cardW * layout.slotScale) / 2, slot.y + (layout.cardH * layout.slotScale) / 2)
@@ -74,6 +88,8 @@ function perform(event: RoundEvent, comboLevel: number): void {
             }
             play('runDone', done)
             webRing(s.x, s.y, color('--primary'), 110, 0.55)
+            slotRays(s.x, s.y, layout.cardH * layout.slotScale * 2.6)
+            burst({ ...s, count: 16, colors: [color('--reward'), '#fff6dc'], speed: 300, size: 12, life: 1, gravity: 500, suits: true })
             jolt()
             kick(1.4)
             burst({ ...s, count: 30, colors, speed: 260, size: 8, life: 0.75 })

@@ -4,7 +4,15 @@ import { isReduced, useSettings } from '../store/settingsStore.ts'
  * Partículas quadradas em um canvas de tela cheia. O laço só roda enquanto há
  * algo vivo, e a quantidade tem teto, para não disputar quadro com as cartas.
  */
-interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; spin: number; gravity: number }
+interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; spin: number; gravity: number; glyph: number }
+
+/** Confete em forma de naipe, 7×7: espadas, copas, ouros e paus em pixel. */
+const SUIT_PIX = [
+  ['...#...', '..###..', '.#####.', '#######', '#######', '...#...', '..###..'],
+  ['.##.##.', '#######', '#######', '#######', '.#####.', '..###..', '...#...'],
+  ['...#...', '..###..', '.#####.', '#######', '.#####.', '..###..', '...#...'],
+  ['..###..', '..###..', '##.#.##', '#######', '##.#.##', '...#...', '..###..'],
+] as const
 interface FloatText { x: number; y: number; text: string; color: string; life: number; max: number; size: number; rise: number }
 interface Ring { x: number; y: number; life: number; max: number; from: number; to: number; color: string; turn: number }
 
@@ -68,7 +76,8 @@ function loop(now: number): void {
     const wide = Math.abs(Math.cos(p.spin * p.life)) * size
     g.globalAlpha = k < 0.25 ? k * 4 : 1
     g.fillStyle = p.color
-    g.fillRect(Math.round(p.x - wide / 2), Math.round(p.y - size / 2), Math.max(2, Math.round(wide)), size)
+    if (p.glyph >= 0) drawGlyph(g, p, k)
+    else g.fillRect(Math.round(p.x - wide / 2), Math.round(p.y - size / 2), Math.max(2, Math.round(wide)), size)
   }
 
   texts = texts.filter((t) => (t.life -= dt) > 0)
@@ -89,6 +98,18 @@ function loop(now: number): void {
   g.globalAlpha = 1
   if (particles.length > 0 || texts.length > 0 || rings.length > 0) frame = requestAnimationFrame(loop)
   else g.clearRect(0, 0, innerWidth, innerHeight)
+}
+
+/** Naipe em pixels inteiros; vira de lado como uma carta, encolhendo na largura. */
+function drawGlyph(c: CanvasRenderingContext2D, p: Particle, k: number): void {
+  const rows = SUIT_PIX[p.glyph] as readonly string[]
+  const px = Math.max(1, Math.round((p.size / 7) * Math.min(1, k * 2.2)))
+  const turn = Math.abs(Math.cos(p.spin * p.life))
+  const cols = Math.max(1, Math.round(7 * turn))
+  const x0 = Math.round(p.x - (cols * px) / 2), y0 = Math.round(p.y - (7 * px) / 2)
+  for (let y = 0; y < 7; y++) for (let x = 0; x < cols; x++) {
+    if ((rows[y] as string)[Math.floor((x * 7) / cols)] === '#') c.fillRect(x0 + x * px, y0 + y * px, px, px)
+  }
 }
 
 /** Onda de choque em forma de teia: três anéis octogonais presos por raios. */
@@ -136,9 +157,11 @@ export interface Burst {
   /** Direção central e abertura, em radianos. */
   readonly angle?: number
   readonly spread?: number
+  /** Confete de naipes em vez de quadradinhos. */
+  readonly suits?: boolean
 }
 
-export function burst({ x, y, count, colors, speed = 260, size = 8, life = 0.7, gravity = 520, angle = -Math.PI / 2, spread = Math.PI * 2 }: Burst): void {
+export function burst({ x, y, count, colors, speed = 260, size = 8, life = 0.7, gravity = 520, angle = -Math.PI / 2, spread = Math.PI * 2, suits = false }: Burst): void {
   const amount = useSettings.getState().particles
   if (isReduced() || amount === 0) return
   const total = Math.min(Math.round(count * amount * 1.4), LIMIT - particles.length)
@@ -149,6 +172,7 @@ export function burst({ x, y, count, colors, speed = 260, size = 8, life = 0.7, 
     particles.push({
       x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: max, max,
       size: size * (0.6 + Math.random() * 0.8), color: colors[i % colors.length] as string, spin: Math.random() * 12, gravity,
+      glyph: suits ? i % 4 : -1,
     })
   }
   wake()

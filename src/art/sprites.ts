@@ -4,7 +4,6 @@ import { drawDeckBack, drawFace, type DeckId } from './cardArt.ts'
 import { drawLetter, drawSpider, logoInk, type LogoLetter, type SpiderPose } from './logo.ts'
 import { PixelGrid } from './pixelGrid.ts'
 import type { BossId } from '../modes/arcade/types.ts'
-import { drawBossSpider, type BossPose } from './bossSpiders.ts'
 import kingSheet from '../assets/bosses/cursed-king.png'
 
 /** Converte a arte em imagens, uma vez por carta. O PNG fica em data URL: sem rede e sem requisição. */
@@ -55,8 +54,6 @@ export const letterUrl = (theme: ThemeId, letter: LogoLetter, row: 0 | 1): strin
 export const spiderUrl = (theme: ThemeId, pose: SpiderPose): string =>
   cached(`spider:${theme}:${pose}`, () => drawSpider(ink(theme, 'selected'), pose))
 
-export const bossSpiderUrl = (id: BossId, pose: BossPose): string =>
-  cached(`boss:${id}:${pose}`, () => drawBossSpider(id, pose))
 
 /** Folha da aranha grande do chefe: 8 quadros de 132×132 lado a lado. O Rei vem pronto, do SpriteCook. */
 export async function bossSheetUrl(id: BossId): Promise<string> {

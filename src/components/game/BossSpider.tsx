@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { FxCue } from '../../animation/timeline'
-import { BOSS_H, BOSS_W } from '../../art/bossSpiders'
-import { bossSpiderUrl } from '../../art/sprites'
 import type { BoardLayout } from '../../animation/layout'
 import type { BossId, RoundEvent } from '../../modes/arcade/types'
 import { listen } from '../../services/bus'
@@ -48,7 +46,7 @@ function BossEntrance({ boss, layout, onDone }: { boss: BossId; layout: BoardLay
   )
 }
 
-/** A aranha pequena, pendurada no vão do topo, que faz o gesto quando a regra age. */
+/** A aranha grande, pendurada no vão do topo, que passeia e faz o gesto quando a regra age. */
 function HangingSpider({ boss, layout }: { boss: BossId; layout: BoardLayout }) {
   const [act, setAct] = useState(false)
   const timers = useRef<number[]>([])
@@ -70,36 +68,25 @@ function HangingSpider({ boss, layout }: { boss: BossId; layout: BoardLayout }) 
     return () => { stop(); pending.forEach((t) => { clearTimeout(t) }) }
   }, [boss])
 
-  // O vão entre o último espaço de sequência e o monte: a aranha usa a maior escala inteira que cabe.
+  // O vão entre o último espaço de sequência e o rótulo do monte: a aranha grande pendura do alto da mesa
+  // e passeia de um lado para o outro. A escala é a maior que cabe em pixels inteiros da tela.
   const slotW = layout.cardW * layout.slotScale
-  const left = (layout.slots.at(-1)?.x ?? 0) + slotW
-  const right = layout.stock.x
-  const room = Math.min(right - left - 12, layout.cardH * layout.slotScale * 1.35 * (BOSS_W / BOSS_H))
-  const scale = Math.max(1, Math.floor(room / BOSS_W))
-  const w = BOSS_W * scale, h = BOSS_H * scale
-  const top = Math.max(4, (layout.slots[0]?.y ?? 0) + (layout.cardH * layout.slotScale - h) / 2)
-  const style = { left: (left + right) / 2 - w / 2, top, width: w, height: h, '--px': `${scale}px`, '--fall': `${-(top + h)}px` } as CSSProperties
-
-  const img = (pose: 'rest' | 'step' | 'blink' | 'act', className?: string) =>
-    <img className={className} src={bossSpiderUrl(boss, pose)} alt="" draggable={false} />
+  const left = (layout.slots.at(-1)?.x ?? 0) + slotW + 8
+  const right = layout.stock.x - (!layout.compact && layout.width > 760 ? 150 : 12)
+  // Pode descer um pouco atrás do alto das colunas: as cartas ficam por cima das patas.
+  const room = Math.min(layout.columnY + layout.cardH * 0.45, right - left)
+  const step = 1 / Math.max(2, Math.round(window.devicePixelRatio || 1))
+  const scale = Math.max(0.5, Math.floor(room / HD / step) * step)
+  const size = HD * scale
+  const roam = Math.max(0, (right - left - size) / 2)
+  const style = {
+    left: (left + right) / 2 - size / 2, top: 0, width: size, height: size,
+    '--px': `${Math.max(1, Math.round(scale))}px`, '--roam': `${roam}px`, '--fall': `${-size}px`,
+  } as CSSProperties
   return (
-    <span
-      className="boss-spider"
-      data-boss={boss}
-      data-act={act || undefined}
-      style={style}
-      aria-hidden="true"
-      onAnimationEnd={(e) => {
-        // Ao pousar, o primeiro gesto: o chefe se apresenta.
-        if (e.animationName === 'boss-drop') { setAct(true); timers.current.push(window.setTimeout(() => { setAct(false) }, ACT_MS)) }
-      }}
-    >
-      <i className="thread" />
-      <span className="body">
-        {img('rest')}
-        {img('step', 'pose pose-step')}
-        {img('blink', 'pose pose-blink')}
-        {img('act', 'pose pose-act')}
+    <span className="boss-hang" data-boss={boss} data-act={act || undefined} style={style} aria-hidden="true">
+      <span className="roam">
+        <span className="sway"><i className="thread" /><BossPortrait boss={boss} scale={scale} /></span>
       </span>
     </span>
   )

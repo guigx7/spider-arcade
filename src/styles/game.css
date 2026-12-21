@@ -304,7 +304,7 @@
 .boss-hd { display: block; width: var(--hd); height: var(--hd); background-size: 800% 100%; background-repeat: no-repeat; image-rendering: pixelated; animation: boss-hd-idle 1s steps(8) infinite; }
 @keyframes boss-hd-idle { from { background-position: 0 0; } to { background-position: 114.2857% 0; } }
 /* Entrada do chefe: desce grande no meio da mesa, se apresenta e sobe de volta pelo fio. */
-.boss-entrance { position: absolute; z-index: 30; pointer-events: none; animation: boss-entrance 2900ms both;
+.boss-entrance { position: absolute; z-index: 1300; pointer-events: none; animation: boss-entrance 2900ms both;
   & .thread { position: absolute; left: calc(50% - var(--px) / 2); bottom: calc(100% - 1px); width: var(--px); height: 2000px; background: #dccaa4; }
   & .boss-hd { position: relative; }
 }
@@ -318,36 +318,96 @@
 :root[data-motion='reduced'] .boss-hd, :root[data-motion='reduced'] .round-boss .boss-hd { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .boss-hd, .round-boss .boss-hd { animation: none !important; } }
 
-/* ---------- Aranha do chefe ---------- */
-/* Desce pelo fio quando a rodada abre, balança como a mascote do menu e fica pendurada no vão do topo. */
-.boss-spider { position: absolute; z-index: 2; pointer-events: none; transform-origin: 50% calc(var(--fall) * -1);
-  animation: boss-drop 1500ms 250ms both;
-  & .thread { position: absolute; left: calc(50% - var(--px) / 2); bottom: calc(100% - var(--px) * 9); width: var(--px); height: 2000px; background: color-mix(in srgb, var(--table-line) 55%, white); opacity: 0.85; }
-  & .body { display: block; position: relative; width: 100%; height: 100%; transform-origin: 50% 20%; animation: boss-breathe 2.4s 2s steps(3) infinite alternate; }
+/* ---------- Abertura com a aranha do menu ---------- */
+.mascot-entrance { position: absolute; z-index: 1300; pointer-events: none; animation: mascot-entrance 2400ms both;
+  & .thread { position: absolute; left: calc(50% - var(--px) / 2); bottom: calc(100% - var(--px) * 9); width: var(--px); height: 2000px; background: color-mix(in srgb, var(--selected) 60%, white); }
+  & .body { display: block; position: relative; width: 100%; height: 100%; transform-origin: 50% 0; animation: mascot-wiggle 2400ms both; }
   & img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
   & .pose { visibility: hidden; }
-  & .pose-blink { animation: pose-blink 5.3s 2.6s steps(1) infinite; }
-  & .pose-step { animation: pose-step 6.7s 3.4s steps(1) infinite; }
-  &[data-act] { & .pose-act { visibility: visible; } & .pose-step, & .pose-blink { animation: none; } & .body { animation: boss-act 900ms steps(6) both; } }
+  & .pose-step { animation: mascot-step 2400ms steps(1) both; }
+  & .pose-blink { animation: mascot-blink 2400ms steps(1) both; }
+  /* Anel de pixels quando ela pousa. */
+  & .burst { position: absolute; left: 50%; top: 55%; width: 10px; height: 10px; translate: -50% -50%; border-radius: 0; opacity: 0;
+    box-shadow: calc(var(--px) * -14) 0 0 var(--px) var(--selected), calc(var(--px) * 14) 0 0 var(--px) var(--selected), 0 calc(var(--px) * -10) 0 var(--px) var(--reward), 0 calc(var(--px) * 10) 0 var(--px) var(--reward),
+      calc(var(--px) * -10) calc(var(--px) * -7) 0 var(--px) var(--primary), calc(var(--px) * 10) calc(var(--px) * -7) 0 var(--px) var(--primary), calc(var(--px) * -10) calc(var(--px) * 7) 0 var(--px) var(--primary), calc(var(--px) * 10) calc(var(--px) * 7) 0 var(--px) var(--primary);
+    animation: mascot-burst 2400ms steps(5) both; }
 }
-/* O Monólito cai em trancos; a Névoa entra sumindo e voltando. */
-.boss-spider[data-boss='monolith'] { animation: boss-slam 1200ms 250ms both; }
-.boss-spider[data-boss='fog'] .body { animation: boss-fade 1500ms 250ms steps(1) both, boss-breathe 2.4s 2s steps(3) infinite alternate; }
-.boss-spider[data-boss='fog'][data-act] .body { animation: boss-fade 900ms steps(1) both; }
-@keyframes boss-drop {
-  0% { transform: translateY(var(--fall)) rotate(0); animation-timing-function: cubic-bezier(0.25, 0.7, 0.3, 1); }
-  48% { transform: translateY(8%) rotate(5deg); animation-timing-function: ease-in-out; }
-  66% { transform: translateY(-6%) rotate(-3.5deg); animation-timing-function: ease-in-out; }
-  84% { transform: translateY(2%) rotate(1.5deg); animation-timing-function: ease-in-out; }
-  100% { transform: none; }
+@keyframes mascot-entrance {
+  0% { transform: translateY(var(--fall)); animation-timing-function: cubic-bezier(0.25, 0.7, 0.3, 1); }
+  28% { transform: translateY(6%); animation-timing-function: ease-in-out; }
+  36% { transform: translateY(-3%); animation-timing-function: ease-in-out; }
+  42%, 74% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  100% { transform: translateY(var(--fall)); }
 }
-@keyframes boss-slam {
-  0% { transform: translateY(var(--fall)); } 18% { transform: translateY(calc(var(--fall) * 0.62)); } 36% { transform: translateY(calc(var(--fall) * 0.3)); }
-  54%, 100% { transform: none; }
+@keyframes mascot-wiggle { 0%, 42% { rotate: 0deg; } 48% { rotate: -6deg; } 54% { rotate: 6deg; } 60% { rotate: -4deg; } 66%, 100% { rotate: 0deg; } }
+@keyframes mascot-step { 0%, 46% { visibility: hidden; } 47%, 53% { visibility: visible; } 54%, 59% { visibility: hidden; } 60%, 66% { visibility: visible; } 67%, 100% { visibility: hidden; } }
+@keyframes mascot-blink { 0%, 69% { visibility: hidden; } 70%, 73% { visibility: visible; } 74%, 100% { visibility: hidden; } }
+@keyframes mascot-burst { 0%, 27% { opacity: 0; scale: 0.4; } 30% { opacity: 1; scale: 0.6; } 44% { opacity: 0; scale: 1.6; } 100% { opacity: 0; } }
+:root[data-motion='reduced'] .mascot-entrance { display: none; }
+
+/* ---------- Aranha do chefe no vão ---------- */
+/* Pendura do alto da mesa, desce pelo fio, passeia pelo vão e sobe e desce um pouco. */
+.boss-hang { position: absolute; z-index: 2; pointer-events: none;
+  & .roam { display: block; width: 100%; height: 100%; animation: boss-hang-drop 1200ms cubic-bezier(0.25, 0.7, 0.3, 1) both, boss-roam 11s 1.4s ease-in-out infinite; }
+  & .sway { display: block; position: relative; width: 100%; height: 100%; transform-origin: 50% 0; animation: boss-bob 4.6s 1.4s ease-in-out infinite; }
+  & .thread { position: absolute; left: calc(50% - var(--px) / 2); bottom: calc(100% - 1px); width: var(--px); height: 600px; background: #dccaa4; }
+  & .boss-hd { position: relative; }
+  /* O gesto: estica no fio, encolhe e volta, com um tranco. */
+  &[data-act] .sway { animation: boss-act 900ms steps(6) both; }
+  &[data-act] .boss-hd { filter: brightness(1.35) drop-shadow(0 0 0 var(--danger)); }
 }
-@keyframes boss-breathe { to { transform: scale(1.03, 0.95); } }
+.boss-hang[data-boss='fog'][data-act] .sway { animation: boss-fade 900ms steps(1) both; }
+.boss-hang[data-boss='monolith'] .roam { animation: boss-hang-drop 900ms steps(4) both, boss-roam 16s 1.4s steps(12) infinite; }
+@keyframes boss-hang-drop { from { translate: 0 var(--fall); } 70% { translate: 0 6%; } to { translate: 0 0; } }
+@keyframes boss-roam {
+  0%, 8% { transform: translateX(0); }
+  30%, 40% { transform: translateX(calc(var(--roam) * -1)) rotate(-2deg); }
+  62%, 72% { transform: translateX(var(--roam)) rotate(2deg); }
+  92%, 100% { transform: translateX(0); }
+}
+@keyframes boss-bob { 0%, 100% { transform: translateY(-6%); } 50% { transform: translateY(2%); } }
 @keyframes boss-act { 0% { transform: scale(1.12, 0.86); } 30% { transform: translateY(-6%) scale(0.95, 1.06); } 60% { transform: scale(1.04, 0.97); } 100% { transform: none; } }
 @keyframes boss-fade { 0%, 30%, 60% { opacity: 1; } 15%, 45%, 75% { opacity: 0.3; } 100% { opacity: 1; } }
-.boss-spider[data-boss='monolith'] { animation-timing-function: steps(1); }
-:root[data-motion='reduced'] .boss-spider, :root[data-motion='reduced'] .boss-spider * { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { .boss-spider, .boss-spider * { animation: none !important; } }
+:root[data-motion='reduced'] .boss-hang, :root[data-motion='reduced'] .boss-hang * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .boss-hang, .boss-hang * { animation: none !important; } }
+
+/* ---------- Sequência completa ---------- */
+/* Pilar de luz em faixas: sobe da coluna em degraus, afina e some. */
+.seq-pillar { position: fixed; z-index: 58; pointer-events: none; transform-origin: 50% 100%;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 6px, rgb(21 19 41 / 0.16) 6px 8px),
+    linear-gradient(to right, transparent 0 4%, var(--reward-deep) 4% 14%, var(--reward) 14% 30%, #fff6dc 30% 70%, var(--reward) 70% 86%, var(--reward-deep) 86% 96%, transparent 96%);
+  mix-blend-mode: screen;
+  mask-image: linear-gradient(to top, #000 60%, rgb(0 0 0 / 0.5) 85%, transparent);
+  animation: seq-pillar 900ms steps(9) both; }
+@keyframes seq-pillar { 0% { scale: 0.4 0; opacity: 1; } 30% { scale: 1 1; opacity: 1; } 70% { scale: 0.5 1; opacity: 0.8; } 100% { scale: 0.1 1; opacity: 0; } }
+
+.seq-flash { position: fixed; inset: 0; z-index: 59; pointer-events: none; background: #fff6dc; animation: seq-flash 220ms steps(3) both; }
+@keyframes seq-flash { from { opacity: 0.4; } to { opacity: 0; } }
+
+/* Letreiro: estoura torto, assenta, sobe e some. Sombra em degraus de pixel, sem desfoque. */
+.seq-banner { --ink: var(--reward); --deep: var(--reward-deep);
+  position: fixed; z-index: 61; display: grid; justify-items: center; pointer-events: none; translate: -50% -50%;
+  animation: seq-banner 1500ms both;
+  & b { font-family: var(--display); font-size: clamp(2.4rem, 7vw, 4.6rem); line-height: 1; color: var(--ink); white-space: nowrap;
+    text-shadow: 0 4px 0 var(--deep), 4px 0 0 #151329, -4px 0 0 #151329, 0 -4px 0 #151329, 0 8px 0 #151329, 4px 8px 0 #151329, -4px 8px 0 #151329; }
+  & small { margin-top: 0.7rem; padding: 0.15rem 0.7rem; border-radius: 4px; background: #151329; color: #fff6dc; font-family: var(--display); font-size: 1.3rem; box-shadow: 0 3px 0 var(--deep); }
+  &[data-tier='1'] { --ink: var(--danger); --deep: var(--danger-deep); }
+  &[data-tier='2'] { --ink: var(--primary); --deep: var(--primary-deep); & b { font-size: clamp(2.8rem, 8vw, 5.4rem); } }
+}
+@keyframes seq-banner {
+  0% { scale: 0.2; rotate: -14deg; opacity: 0; animation-timing-function: cubic-bezier(0.2, 1.8, 0.4, 1); }
+  14% { scale: 1.18; rotate: 4deg; opacity: 1; }
+  24% { scale: 0.94; rotate: -2deg; }
+  32%, 72% { scale: 1; rotate: 0deg; translate: -50% -50%; opacity: 1; }
+  100% { scale: 0.9; translate: -50% -110%; opacity: 0; }
+}
+
+/* Raios atrás do espaço que acabou de acender. */
+.seq-rays { position: fixed; z-index: 57; width: var(--size); height: var(--size); translate: -50% -50%; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--reward) 80%, transparent) 0deg 9deg, transparent 9deg 22.5deg);
+  mask-image: radial-gradient(closest-side, #000 20%, transparent 100%);
+  animation: seq-rays 1100ms steps(11) both; }
+@keyframes seq-rays { 0% { scale: 0.2; rotate: 0deg; opacity: 1; } 40% { scale: 1; opacity: 1; } 100% { scale: 1.15; rotate: 50deg; opacity: 0; } }
+
+:root[data-motion='reduced'] :is(.seq-pillar, .seq-flash, .seq-banner, .seq-rays) { display: none; }
