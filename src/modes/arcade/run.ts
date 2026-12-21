@@ -1,17 +1,18 @@
 import { RANKS, RUN_LENGTH } from '../../game/constants.ts'
 import { createRng, pickOne, shuffled, type Rng } from '../../game/rng.ts'
+import { solve } from '../../game/solver.ts'
 import type { Suit } from '../../game/types.ts'
 import {
-  actOf, BOARD_CANDIDATES, CONTENT_VERSION, DECKS, DIFFICULTIES, ECONOMY, ENDLESS_GROWTH, EVENT_ROUNDS, isBossRound, MAIN_ROUNDS,
-  MAX_ARTIFACT_SLOTS, MAX_CONSUMABLE_SLOTS, RARITY_WEIGHT, ROUNDS, SCHEMA_VERSION, SHOP_ARTIFACTS, SYNERGY_PULL, type RoundSpec,
+  actOf, BOARD_CANDIDATES, BOARD_CANDIDATES_MAX, BOARD_SEARCH, CONTENT_VERSION, DECKS, DIFFICULTIES, ECONOMY, ENDLESS_GROWTH, EVENT_ROUNDS,
+  isBossRound, MAIN_ROUNDS, MAX_ARTIFACT_SLOTS, MAX_CONSUMABLE_SLOTS, PROVEN_SHARE, RARITY_WEIGHT, ROUNDS, SCHEMA_VERSION, SHOP_ARTIFACTS, SYNERGY_PULL, type RoundSpec,
 } from './balance.ts'
 import { ARTIFACT_IDS, ARTIFACTS, owns } from './artifacts.ts'
-import { cardIdOf, pickCandidate, selectSets } from './board.ts'
+import { cardIdOf, selectSets } from './board.ts'
 import {
   ACT_BOSSES, BARGAIN_DISCOUNT, BLACK_MARKET_MARKUP, BLESSING_BOOST, BOSS_IDS, CONSUMABLE_IDS, ENCOUNTER_IDS, GOOD_ENCHANTS,
   MODEST_ENCHANTS, OBJECTIVE_IDS, PACT_COINS, WAGER_COINS, WEAVER_RULES, WEAVER_TARGET,
 } from './content.ts'
-import { enchantOf, isBoardCleared } from './round.ts'
+import { enchantOf, isBoardCleared, roundMode } from './round.ts'
 import type {
   ArcadeDeckId, ArcadeRun, ArtifactId, ArtifactInstance, BossId, BossRule, CardEnchant, DifficultyId, Earnings,
   Encounter, EncounterId, HeldConsumable, Objective, Rarity, RewardOffer, RewardOption, RoundConfig, RoundSnapshot, ShopItem, ShopState,
@@ -97,25 +98,42 @@ export function setsFor(run: ArcadeRun, index: number): number[] {
 /**
  * Coluna presa do Carcereiro. Muda com o candidato, para a validação poder
  * trocar a coluna junto com a mesa. Se nenhum candidato com coluna presa tiver
- * prova, a rodada sai sem ela: mesa impossível nunca vai para o jogador.
+ * prova, a rodada sai sem ela.
  */
 const blockedFor = (run: ArcadeRun, index: number, rules: readonly BossRule[], columns: number, candidate: number): number | null => {
   if (!rules.includes('warden') || candidate >= BOARD_CANDIDATES) return null
   return (Math.floor(stream(run, 'warden', index)() * columns) + candidate) % columns
 }
 
+/** Pontos da solução que limpa a mesa desta rodada, ou null se a busca não achou uma. */
+export function proveRound(config: RoundConfig): number | null {
+  let state = roundMode.init(config)
+  const path = solve(state.table, { ...BOARD_SEARCH, blocked: config.blocked })
+  if (!path) return null
+  // A prova vale no motor da rodada, com chefe, artefatos e encantamentos: é o que o jogador vai jogar.
+  for (const action of path) {
+    const result = roundMode.apply(config, state, action)
+    if (!result.ok) return null
+    state = result.state
+  }
+  return isBoardCleared(state) ? state.score : null
+}
+
 /**
- * Valida a mesa da rodada e guarda o candidato escolhido na corrida. Feito uma
- * vez por rodada; depois o save guarda o número e a mesa volta igual.
+ * Escolhe a mesa da rodada: a primeira com solução provada até limpar tudo, sem
+ * gastar poder. A meta também entra na garantia: não passa de uma parte do que
+ * essa solução pontua. Feito uma vez por rodada; o save guarda o candidato e o
+ * teto, e a mesa volta igual.
  */
 export function prepareRound(run: ArcadeRun): ArcadeRun {
-  if (run.candidates[run.round] !== undefined) return run
-  const spec = specFor(run, run.round)
-  const rules = rulesFor(run, run.round)
-  const sets = setsFor(run, run.round)
-  const shape = { runSeed: run.seed, index: run.round, columns: spec.columns, sets, deals: spec.deals }
-  const { candidate } = pickCandidate(shape, deckOf(run), spec.minSequences, (candidate) => blockedFor(run, run.round, rules, spec.columns, candidate))
-  return { ...run, candidates: { ...run.candidates, [run.round]: candidate } }
+  const { round } = run
+  if (run.candidates[round] !== undefined) return run
+  for (let candidate = 0; candidate < BOARD_CANDIDATES_MAX; candidate++) {
+    const tried = { ...run, candidates: { ...run.candidates, [round]: candidate } }
+    const score = proveRound(roundConfig(tried))
+    if (score !== null) return { ...tried, caps: { ...run.caps, [round]: Math.floor((score * PROVEN_SHARE) / 10) * 10 } }
+  }
+  throw new Error(`Nenhuma mesa com solução para a rodada ${round}`)
 }
 
 /** Mão inicial da rodada: cada poder com uma chave única. */
@@ -132,7 +150,7 @@ export function roundConfig(run: ArcadeRun): RoundConfig {
   for (const id of ids) if (run.enchants[id]) enchants[id] = run.enchants[id] as CardEnchant
   return {
     runSeed: run.seed, index, act: actOf(index), boss, rules, columns: spec.columns, deck: deckOf(run), sets, deals: spec.deals,
-    candidate: run.candidates[index] ?? 0, target: spec.target, minSequences: spec.minSequences, objective: pickObjective(run, index, spec),
+    candidate: run.candidates[index] ?? 0, target: Math.min(spec.target, run.caps?.[index] ?? Infinity), minSequences: spec.minSequences, objective: pickObjective(run, index, spec),
     artifacts: run.artifacts, consumables: handOf(run), consumableSlots: run.consumableSlots, enchants,
     runSequences: run.stats.sequences, coins: run.coins, blocked: blockedFor(run, index, rules, spec.columns, run.candidates[index] ?? 0),
     bossCursed: rules.includes('cursed-king') ? sets.map((set) => cardIdOf(set, 13)) : [],

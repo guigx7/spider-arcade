@@ -3,7 +3,7 @@ import { RANKS, RUN_LENGTH } from '../../game/constants.ts'
 import { createRng, shuffled, type Rng } from '../../game/rng.ts'
 import { dealRow, legalMoves, moveCards, validateDeal } from '../../game/rules.ts'
 import type { Card, CoreAction, MoveAction, Suit, TableState } from '../../game/types.ts'
-import { BOARD_BOT_BUDGET, BOARD_CANDIDATES_MAX, BOARD_NOISE, BOARD_PLAYOUTS } from './balance.ts'
+import { BOARD_BOT_BUDGET } from './balance.ts'
 import type { CardEnchant } from './types.ts'
 
 /**
@@ -68,8 +68,6 @@ export function buildTable(shape: BoardShape, deck: readonly Suit[], candidate: 
   return { columns, stock: order.slice(tableau), completed: [] }
 }
 
-export type Verdict = 'solvable' | 'unknown'
-
 const tableKey = (t: TableState): string => t.columns.map((c) => c.map((k) => k.id).join(',')).join('|')
 
 /**
@@ -104,43 +102,4 @@ export function playout(
     } else break
   }
   return { reached: state.completed.length, path }
-}
-
-/**
- * Várias partidas do bot tentam alcançar o mínimo de sequências. Se uma
- * alcança, a mesa tem prova de que é jogável. Se nenhuma alcança, o resultado
- * é desconhecido: uma busca limitada não prova que a mesa é impossível.
- */
-export function judge(table: TableState, minSequences: number, blocked: number | null, seed: string): { verdict: Verdict; reached: number; path: CoreAction[] } {
-  const allow = (move: MoveAction, now: TableState) =>
-    blocked === null || now.completed.length > 0 || (move.from !== blocked && move.to !== blocked)
-  const rng = createRng(seed)
-  let best = { reached: 0, path: [] as CoreAction[] }
-  // Coluna presa estreita os caminhos: o bot precisa de mais tentativas para achar um.
-  const playouts = blocked === null ? BOARD_PLAYOUTS : BOARD_PLAYOUTS * 4
-  for (let k = 0; k < playouts; k++) {
-    const tried = playout(table, minSequences, allow, rng, k === 0 ? 0 : BOARD_NOISE)
-    if (tried.reached > best.reached) best = tried
-    if (best.reached >= minSequences) return { verdict: 'solvable', ...best }
-  }
-  return { verdict: 'unknown', ...best }
-}
-
-/**
- * Primeiro candidato com prova de jogabilidade. A coluna presa do Carcereiro
- * depende do candidato, então cada tentativa muda a mesa e a coluna. A busca
- * vai até o limite rígido; mesa sem prova nunca é entregue enquanto houver
- * candidato a testar.
- */
-export function pickCandidate(
-  shape: BoardShape, deck: readonly Suit[], minSequences: number, blockedOf: (candidate: number) => number | null,
-): { candidate: number; verdict: Verdict } {
-  let best = { candidate: 0, reached: -1 }
-  for (let candidate = 0; candidate < BOARD_CANDIDATES_MAX; candidate++) {
-    const seed = `${shape.runSeed}:proof:${shape.index}:${candidate}`
-    const result = judge(buildTable(shape, deck, candidate), minSequences, blockedOf(candidate), seed)
-    if (result.verdict === 'solvable') return { candidate, verdict: 'solvable' }
-    if (result.reached > best.reached) best = { candidate, reached: result.reached }
-  }
-  return { candidate: best.candidate, verdict: 'unknown' }
 }

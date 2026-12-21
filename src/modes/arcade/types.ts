@@ -285,6 +285,8 @@ export interface ArcadeRun {
   readonly wager: boolean
   /** Candidato de tabuleiro validado de cada rodada já gerada. */
   readonly candidates: Readonly<Record<number, number>>
+  /** Teto da meta de cada rodada, pelos pontos da solução provada. Corridas salvas antes disso não têm. */
+  readonly caps?: Readonly<Record<number, number>>
   readonly stats: RunStats
   /** Vitória principal já registrada: o infinito não a desfaz. */
   readonly victory: boolean

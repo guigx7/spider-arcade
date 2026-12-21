@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { createHistory, present, push, replay, undo } from '../../../game/history'
 import { findViolations } from '../../../game/invariants'
 import { table } from '../../../game/__tests__/helpers'
-import { DECKS, ENDLESS_GROWTH, MAIN_ROUNDS, ROUNDS } from '../balance'
-import { buildTable, judge, selectSets } from '../board'
+import { DECK_IDS, DECKS, ENDLESS_GROWTH, MAIN_ROUNDS, ROUNDS } from '../balance'
+import { buildTable, selectSets } from '../board'
 import { createRng } from '../../../game/rng'
 import { resolve, scoreSequence } from '../scoring'
 import { canUse, initRound, isEligible, roundMode, roundStuck } from '../round'
 import {
-  buy, canBuy, chooseReward, continueEndless, finishRound, leaveShop, prepareRound, reroll, rerollPrice, resolveEncounter, roundConfig,
+  buy, canBuy, chooseReward, continueEndless, finishRound, leaveShop, prepareRound, proveRound, reroll, rerollPrice, resolveEncounter, roundConfig,
   sell, specFor, startRun, stopRun,
 } from '../run'
 import type { ArcadeRun, ArtifactId, ArtifactInstance, RoundAction, RoundConfig, RoundSnapshot } from '../types'
@@ -60,13 +60,18 @@ describe('arcade v2: mesa da rodada', () => {
     expect(sets).toContain(7)
   })
 
-  it('validação: prova pelo caminho do bot; sem caminho é desconhecido, nunca impossível', () => {
-    const run = prepareRound(startRun('prova'))
-    const config = roundConfig(run)
-    const t = initRound(config).table
-    expect(judge(t, config.minSequences, null, 'p').verdict).toBe('solvable')
-    expect(judge(t, 99, null, 'p').verdict).toBe('unknown')
-  })
+  it.each(DECK_IDS)('toda rodada do baralho %s, do começo ao infinito, sai com solução e meta alcançável', (deck) => {
+    for (let round = 1; round <= 12; round++) {
+      const start = startRun(`solve-${round}`, deck, ((round % 4) + 1) as 1 | 2 | 3 | 4, 'x')
+      const artifacts = inst(round % 2 ? [] : ['golden-core', 'glass-eye', 'dark-mirror'])
+      const enchants = { [round]: { id: 'chameleon', uses: 0 }, [round + 60]: { id: 'cursed', uses: 0 } } as const
+      const config = roundConfig(prepareRound({ ...start, round, artifacts, enchants }))
+      const score = proveRound(config)
+      expect(score, `rodada ${round}`).not.toBeNull()
+      expect(config.target).toBeLessThanOrEqual(score as number)
+      expect(config.target).toBeGreaterThan(0)
+    }
+  }, 60_000)
 })
 
 describe('arcade v2: Carcereiro', () => {
@@ -78,8 +83,7 @@ describe('arcade v2: Carcereiro', () => {
       if (round === undefined) continue
       const config = roundConfig(prepareRound({ ...base, round }))
       expect(config.blocked).not.toBeNull()
-      const proof = judge(roundMode.init(config).table, config.minSequences, config.blocked, `${config.runSeed}:proof:${round}:${config.candidate}`)
-      expect(proof.verdict).toBe('solvable')
+      expect(proveRound(config)).not.toBeNull()
       checked++
     }
     expect(checked).toBe(3)

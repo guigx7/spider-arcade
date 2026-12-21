@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { buildTimeline, currentPace, DUR, introTimeline, quickTimeline, setTimeline, type Timeline } from '../animation/timeline.ts'
 import { canRedo, canUndo, createHistory, push, redo, undo } from '../game/history.ts'
-import { randomSeed } from '../game/rng.ts'
+import { createRng, randomSeed } from '../game/rng.ts'
+import { pickVerified } from '../game/verifiedDeals.ts'
 import type { BaseSnapshot, CoreAction, CoreEvent, RuleError, SuitCount, TableState } from '../game/types.ts'
 import { DIFFICULTIES } from '../modes/arcade/balance.ts'
 import { isEligible, roundMode, roundStuck } from '../modes/arcade/round.ts'
@@ -265,7 +266,7 @@ export const useGame = create<GameStore>()((set, get) => {
     outcome: null,
     outcomeDelay: 0,
 
-    startClassic(suits, seed = randomSeed()) {
+    startClassic(suits, seed = pickVerified(suits, createRng(randomSeed(12)))) {
       closeAbandonedClassic()
       const config = { suits, seed }
       open({ ...newMeta(), kind: 'classic', config, history: solitaire(config) }, 0, true)

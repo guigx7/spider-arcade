@@ -62,10 +62,16 @@ export const POINTS = {
 
 /** Candidatos com a coluna presa do Carcereiro. Depois deles, a mesa sai sem coluna presa. */
 export const BOARD_CANDIDATES = 96
-/** Limite rígido da busca. Sem chefe, quase toda mesa prova no primeiro candidato. */
-export const BOARD_CANDIDATES_MAX = 128
-/** Partidas do bot por candidato, e o ruído nas escolhas a partir da segunda. */
-export const BOARD_PLAYOUTS = 24
+/**
+ * Limite rígido da busca. A pior rodada prova cerca de 1 mesa em cada 5, então
+ * chegar aqui sem nenhuma é praticamente impossível.
+ */
+export const BOARD_CANDIDATES_MAX = 600
+/** Esforço do solucionador por candidato: trocar de mesa sai mais barato que insistir numa difícil. */
+export const BOARD_SEARCH = { nodes: 1500, keep: 150 } as const
+/** A meta nunca passa desta parte dos pontos que a solução provada faz com os artefatos da corrida. */
+export const PROVEN_SHARE = 0.85
+/** Ruído nas escolhas do bot da simulação, a partir da segunda partida. */
 export const BOARD_NOISE = 40
 /** Jogadas do bot por partida. */
 export const BOARD_BOT_BUDGET = 600

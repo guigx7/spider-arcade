@@ -79,7 +79,7 @@ Testes de seeds, chefes, exploits, desfazer, recarga e economia; ajuste de metas
 - **Transmutação.** A carta do topo assume o naipe da carta logo acima, se ela estiver aberta e for um valor acima. Vale até o fim da rodada; o baralho da corrida não muda.
 - **Visão e Mapa Oculto.** Mostram a carta oculta, sem virá-la. A carta continua fechada para as regras.
 - **Baralho da corrida.** 8 conjuntos K–A com IDs fixos. Cada rodada escolhe os conjuntos pela quantidade de cartas da rodada, preferindo os que têm encantamento.
-- **Validação da mesa.** A geração testa cada candidato com partidas Monte Carlo (`judge`) e só entrega mesas em que alguma partida chegou ao mínimo de sequências (`solvable`). Quando nenhuma chega dentro do orçamento, o veredito é `unknown`, nunca `unsolvable`, e o candidato é descartado. O `judge` devolve o caminho vencedor, que os testes e o simulador reaproveitam.
+- **Validação da mesa.** `solve` (`src/game/solver.ts`) procura, vendo todas as cartas, um caminho que limpe a mesa inteira sem gastar poder. O caminho é refeito no motor da rodada, com chefe, artefatos e encantamentos (`proveRound`), e só mesa com essa prova é entregue. A meta fica limitada a 85% dos pontos da solução (`PROVEN_SHARE`), então também é sempre alcançável. No Clássico e no Desafio diário as mesas saem de uma lista já provada (`npm run deals`).
 - **Segunda Chance.** Volta ao snapshot anterior (`prev`), mesmo com os desfazeres da rodada esgotados.
 - **Pedágio.** É a única cobrança que volta com o desfazer, porque é pago por jogada, não por uso de poder.
 - **Fim de rodada sem saída.** Perde a rodada quem limpa a mesa sem ser elegível, ou trava sem desfazer e sem poder útil. Desistir também conta como derrota.
