@@ -1,6 +1,6 @@
 import { isStuck } from '../../game/hints.ts'
 import { createRng, pickOne } from '../../game/rng.ts'
-import { canDrop, dealRow, dealSize, isCleared, moveCards, settle } from '../../game/rules.ts'
+import { canDrop, dealRow, dealSize, isCleared, movableStart, moveCards, settle } from '../../game/rules.ts'
 import type { Card, Column, CoreEvent, GameMode, MoveAction, Result, RuleError, Suit, TableState } from '../../game/types.ts'
 import { POINTS } from './balance.ts'
 import { owns } from './artifacts.ts'
@@ -418,5 +418,20 @@ export function roundStuck(config: RoundConfig, state: RoundSnapshot, available:
   const { stash } = state.round
   if (stash && state.table.columns.some((column) => canDrop(stash, column))) return false
   if (available.some((h) => h.id !== 'vision' && canUse(config, state, { t: 'use', key: h.key }))) return false
+  // Teleporte já ativo: qualquer pouso numa coluna livre é jogada. Depois dele a mesa é julgada de novo.
+  if (state.round.teleport && teleportMoves(config, state).length > 0) return false
   return isStuck(state.table)
+}
+
+/** Jogadas que o Teleporte ativo libera, respeitando a coluna presa do Carcereiro. */
+export function teleportMoves(config: RoundConfig, state: RoundSnapshot): MoveAction[] {
+  const { columns } = state.table
+  const blocked = state.table.completed.length === 0 ? config.blocked : null
+  return columns.flatMap((column, from) => {
+    if (from === blocked) return []
+    return column.flatMap((card, index) => {
+      if (!card.faceUp || index < movableStart(column)) return []
+      return columns.flatMap((_, to) => (to === from || to === blocked ? [] : [{ t: 'move' as const, from, index, to }]))
+    })
+  })
 }

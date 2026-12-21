@@ -248,6 +248,18 @@ describe('arcade v2: rodada', () => {
     expect(roundStuck(withDig, hidden, hidden.round.hand)).toBe(false)
   })
 
+  it('Teleporte ativo tira a mesa do sem saída até a jogada', () => {
+    const config = cfg({ consumables: [{ key: 't', id: 'teleport' }] })
+    const s = snap(['5s', '9h'], config)
+    expect(roundStuck(config, s, s.round.hand)).toBe(false)
+    const armed = act(config, s, { t: 'use', key: 't' })
+    expect(armed.round.teleport).toBe(true)
+    // O poder já foi gasto: só o Teleporte armado segura a mesa viva.
+    expect(roundStuck(config, armed, [])).toBe(false)
+    const moved = roundMode.apply(config, armed, { t: 'move', from: 0, index: 0, to: 1 })
+    expect(moved.ok).toBe(true)
+  })
+
   it('o replay da rodada reproduz o mesmo estado', () => {
     const run = prepareRound(startRun('replay'))
     const config = roundConfig(run)
