@@ -2,23 +2,40 @@ import { useEffect, useRef, useState } from 'react'
 import { kick } from '../../animation/energy'
 import { jolt } from '../../animation/layout'
 import { burst, webRing } from '../../animation/particles'
-import { PERKS } from '../../modes/arcade/catalog'
-import type { TallyStep } from '../../modes/arcade/types'
+import { ARTIFACTS } from '../../modes/arcade/artifacts'
+import { entryText, formatFactor, sourceName } from '../../modes/arcade/labels'
+import type { ArtifactId, ScoreEntry } from '../../modes/arcade/types'
 import { play } from '../../services/audio'
 import { isReduced, useSettings } from '../../store/settingsStore'
-import { TALLY, tallyLength, useTally, type ShownTally } from '../../store/tallyStore'
+import { TALLY, tallyLength, tallySteps, useTally, type ShownTally } from '../../store/tallyStore'
 import { THEMES } from '../../themes/themes'
 import { formatNumber } from '../../utils/format'
-import { PerkIcon } from '../game/arcadeIcons'
+import { ArtifactIcon } from '../game/arcadeIcons'
 import { PixelIcon } from '../ui/PixelIcon'
 
-const SOURCE_NAME = { rush: 'Pressa', spark: 'Faísca' } as const
 const SUIT_NAME = { spades: 'espadas', hearts: 'copas', diamonds: 'ouros', clubs: 'paus' } as const
-const nameOf = (s: TallyStep) => (s.source in PERKS ? PERKS[s.source as keyof typeof PERKS].name : SOURCE_NAME[s.source as 'rush' | 'spark'])
-const valueOf = (s: TallyStep) => (s.op === 'chips' ? `+${formatNumber(s.value)} fichas` : s.op === 'mult' ? `+${formatNumber(s.value)} mult` : `×${formatNumber(s.value)} mult`)
-const short = (s: TallyStep) => (s.op === 'times' ? `×${formatNumber(s.value)}` : `+${formatNumber(s.value)}`)
-const mult = (n: number) => formatNumber(Math.round(n * 10) / 10)
 const color = (name: string) => THEMES[useSettings.getState().theme].css[name] as string
+
+function EntryIcon({ entry }: { entry: ScoreEntry }) {
+  if (entry.source in ARTIFACTS) return <ArtifactIcon id={entry.source as ArtifactId} />
+  if (entry.op === 'coins') return <PixelIcon name="coin" />
+  if (entry.source.startsWith('boss:') || entry.source === 'curse') return <PixelIcon name="skull" />
+  return <PixelIcon name="gem" />
+}
+
+/** Valores correntes da conta depois de `n` parcelas. */
+function running(base: number, entries: readonly ScoreEntry[], n: number) {
+  let flat = base
+  let add = 1
+  let final = 1
+  for (const e of entries.slice(0, n)) {
+    if (e.blocked) continue
+    if (e.op === 'flat') flat += e.value
+    else if (e.op === 'add') add += e.value
+    else if (e.op === 'final' || e.op === 'boss') final *= e.value
+  }
+  return { flat, mult: add * final }
+}
 
 function center(selector: string, fallback: { x: number; y: number }, dy = 0.5) {
   const r = document.querySelector(selector)?.getBoundingClientRect()
@@ -33,13 +50,19 @@ export function TallyLayer() {
 type Phase = 'steps' | 'total' | 'fly'
 
 /**
- * Conta de uma sequência, no meio da mesa: fichas × mult, cada talento entra em
- * ordem e bate na caixa que mexe, o total explode e voa até o placar.
+ * Conta de uma sequência, no meio da mesa: pontos × mult. Cada parcela entra
+ * na ordem da fileira e bate na caixa que mexe; as anuladas pelo chefe entram
+ * riscadas. O total explode e voa até o placar.
  */
+/** Naipe da sequência, pelo ID da primeira carta no slot (o evento leva só a conta). */
+const suitOf = (event: ShownTally['event']) => event.suit
+
 function TallyPanel({ shown }: { shown: ShownTally }) {
   const clear = useTally((s) => s.clear)
   const { event } = shown
-  const n = event.steps.length
+  const { breakdown } = event
+  const entries = breakdown.entries
+  const n = Math.min(tallySteps(event), 10)
   const reduced = isReduced()
   const [stage, setStage] = useState(reduced ? n : 0)
   const [phase, setPhase] = useState<Phase>(reduced ? 'total' : 'steps')
@@ -51,12 +74,12 @@ function TallyPanel({ shown }: { shown: ShownTally }) {
     const later = (ms: number, fn: () => void) => { timers.push(setTimeout(fn, ms)) }
     if (!reduced) {
       play('combo', 2)
-      event.steps.forEach((s, i) => {
+      entries.slice(0, n).forEach((s, i) => {
         later(TALLY.intro + i * TALLY.step, () => {
           setStage(i + 1)
-          play('gain', 4 + i * 2)
-          // O talento salta na barra no instante em que entra na conta.
-          document.querySelector(`.perk-icons [data-perk="${s.source}"]`)?.animate(
+          play(s.blocked ? 'lose' : 'gain', 4 + i * 2)
+          // O artefato salta na fileira no instante em que entra na conta.
+          document.querySelector(`.artifact-row [data-artifact="${s.source}"]`)?.animate(
             [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-9px) scale(1.45) rotate(-10deg)', filter: 'brightness(1.6)' }, { transform: 'translateY(0) scale(1)' }],
             { duration: 380, easing: 'cubic-bezier(0.3, 1.6, 0.5, 1)' },
           )
@@ -93,41 +116,39 @@ function TallyPanel({ shown }: { shown: ShownTally }) {
     }
     later(reduced ? 1600 : tallyLength(n), () => { clear(shown.id) })
     return () => { timers.forEach(clearTimeout) }
-  }, [shown.id, event, n, reduced, at, clear])
+  }, [shown.id, entries, n, reduced, at, clear])
 
-  const done = event.steps.slice(0, stage)
-  const now = done.at(-1)
-  const chips = now?.chips ?? event.chips
-  const multNow = now?.mult ?? event.mult
-  const active = phase === 'steps' && stage > 0 ? event.steps[stage - 1] : undefined
+  const now = running(breakdown.base, entries, phase === 'steps' ? stage : entries.length)
+  const active = phase === 'steps' && stage > 0 ? entries[stage - 1] : undefined
+  const suit = event.breakdown.kind === 'sequence' ? SUIT_NAME[suitOf(event)] : null
   const x = Math.min(innerWidth - 190, Math.max(190, at.x))
   const y = Math.max(150, at.y)
   return (
     <div ref={ref} className="run-tally" style={{ left: x, top: y }} aria-hidden="true" data-phase={phase}>
       <div className="run-tally-card">
-        <p className="run-tally-head">Sequência de {SUIT_NAME[event.suit]}</p>
+        <p className="run-tally-head">{suit ? `Sequência de ${suit}` : 'Sequência'}</p>
         <div className="run-tally-sum">
-          <span className="run-tally-box" data-kind="chips" data-hit={active?.op === 'chips' || undefined} key={`c${chips}`}>{formatNumber(chips)}<small>fichas</small></span>
+          <span className="run-tally-box" data-kind="chips" data-hit={(active?.op === 'flat' && !active.blocked) || undefined} key={`c${now.flat}`}>{formatNumber(now.flat)}<small>pontos</small></span>
           <b>×</b>
-          <span className="run-tally-box" data-kind="mult" data-hit={(active && active.op !== 'chips') || undefined} key={`m${multNow}`}>{mult(multNow)}<small>mult</small></span>
+          <span className="run-tally-box" data-kind="mult" data-hit={(active && !active.blocked && active.op !== 'flat' && active.op !== 'coins') || undefined} key={`m${now.mult}`}>{formatFactor(now.mult)}<small>mult</small></span>
         </div>
         <p className="run-tally-call" key={`a${stage}`}>
           {active
-            ? <>{active.source in PERKS ? <PerkIcon id={active.source as keyof typeof PERKS} /> : <PixelIcon name={active.source === 'spark' ? 'bolt' : 'flame'} />}<b>{nameOf(active)}</b><span data-op={active.op}>{valueOf(active)}</span></>
-            : n === 0 ? <span>Sem talentos na conta</span> : <span>&nbsp;</span>}
+            ? <><EntryIcon entry={active} /><b>{sourceName(active.source)}</b><span data-op={active.op} data-blocked={active.blocked || undefined}>{active.blocked ? 'anulado' : entryText(active)}</span></>
+            : entries.length === 0 ? <span>Só a base da sequência</span> : <span>&nbsp;</span>}
         </p>
-        {n > 0 && (
+        {entries.length > 0 && (
           <ul className="run-tally-steps">
-            {event.steps.map((s, i) => (
-              <li key={i} data-op={s.op} data-on={i < stage || undefined} data-active={s === active || undefined}>
-                {s.source in PERKS ? <PerkIcon id={s.source as keyof typeof PERKS} /> : <PixelIcon name={s.source === 'spark' ? 'bolt' : 'flame'} />}
-                <span>{short(s)}</span>
+            {entries.map((s, i) => (
+              <li key={i} data-op={s.op} data-blocked={s.blocked || undefined} data-on={i < stage || phase !== 'steps' || undefined} data-active={s === active || undefined}>
+                <EntryIcon entry={s} />
+                <span>{entryText(s).replace(/ (pontos|mult|moedas?)$/, '')}</span>
               </li>
             ))}
           </ul>
         )}
       </div>
-      {phase !== 'steps' && <p className="run-tally-total">{formatNumber(event.total)}</p>}
+      {phase !== 'steps' && <p className="run-tally-total">{formatNumber(breakdown.total)}</p>}
     </div>
   )
 }

@@ -1,9 +1,11 @@
 import { replay } from '../game/history.ts'
 import type { CoreAction, SuitCount } from '../game/types.ts'
-import { arcadeMode } from '../modes/arcade/mode.ts'
+import { ARTIFACTS } from '../modes/arcade/artifacts.ts'
+import { DECKS, DIFFICULTIES, MAX_ARTIFACT_SLOTS, MAX_CONSUMABLE_SLOTS, SCHEMA_VERSION } from '../modes/arcade/balance.ts'
+import { CONSUMABLES, ENCHANTS } from '../modes/arcade/content.ts'
+import { roundMode } from '../modes/arcade/round.ts'
 import { roundConfig } from '../modes/arcade/run.ts'
-import { DIFFICULTIES, MAX_STAKE, PERK_SLOTS, PERKS, POWERS, TAGS, TOTAL_ROUNDS } from '../modes/arcade/catalog.ts'
-import type { ArcadeAction, ArcadeRun, ShopItem } from '../modes/arcade/types.ts'
+import type { ArcadeRun, RoundAction } from '../modes/arcade/types.ts'
 import { classicMode } from '../modes/classic.ts'
 import { dailyConfig, isDateKey } from '../modes/daily.ts'
 import type { Session, SessionKind } from '../store/session.ts'
@@ -15,8 +17,8 @@ import { isRecord, load, remove, save } from './storage.ts'
  * refazer intactos, ou é descartado.
  */
 const VERSION = 1
-/** A corrida do Arcade ganhou loja e moedas na versão 2: corridas antigas são descartadas. */
-const versionOf = (kind: SessionKind) => (kind === 'arcade' ? 2 : VERSION)
+/** O Arcade segue a versão do esquema da corrida: corridas de outro esquema não voltam. */
+const versionOf = (kind: SessionKind) => (kind === 'arcade' ? SCHEMA_VERSION : VERSION)
 const keyFor = (kind: SessionKind) => `session:${kind}`
 
 interface SavedLog {
@@ -40,13 +42,19 @@ export function saveSession(session: Session, elapsed: number): void {
   switch (session.kind) {
     case 'classic': save(keyFor('classic'), { ...head, config: session.config, log }); break
     case 'daily': save(keyFor('daily'), { ...head, date: session.date, log }); break
-    case 'arcade': save(keyFor('arcade'), { ...head, run: session.run, log }); break
+    case 'arcade': save(keyFor('arcade'), { ...head, run: session.run, log: session.run.phase === 'round' ? log : null, spent: session.spent }); break
   }
 }
 
-/** Corrida de Arcade entre rodadas (na loja), sem partida aberta. */
-export const saveRun = (run: ArcadeRun): void => {
-  save(keyFor('arcade'), { v: versionOf('arcade'), kind: 'arcade', savedAt: Date.now(), run, log: null })
+/**
+ * Corrida de um Arcade antigo (outro esquema): sai do save. Devolve true se
+ * havia uma, para as estatísticas contarem a corrida como jogada.
+ */
+export function retireLegacyArcade(): boolean {
+  const raw = load(keyFor('arcade'))
+  if (!isRecord(raw) || raw['v'] === versionOf('arcade')) return false
+  remove(keyFor('arcade'))
+  return typeof raw['v'] === 'number'
 }
 
 export const clearSession = (kind: SessionKind): void => { remove(keyFor(kind)) }
@@ -69,7 +77,8 @@ function readLog(raw: unknown): SavedLog | null {
 function isAction(a: unknown): boolean {
   if (!isRecord(a)) return false
   if (a['t'] === 'deal') return true
-  if (a['t'] === 'power') return typeof a['power'] === 'string' && a['power'] in POWERS
+  if (a['t'] === 'use') return typeof a['key'] === 'string' && (a['column'] === undefined || Number.isInteger(a['column']))
+  if (a['t'] === 'unstash') return Number.isInteger(a['to'])
   return a['t'] === 'move' && [a['from'], a['index'], a['to']].every(Number.isInteger)
 }
 
@@ -83,10 +92,14 @@ export function loadSession(kind: SessionKind): Restored | null {
 
   if (kind === 'arcade') {
     const run = readRun(raw['run'])
-    if (run?.phase !== 'playing' && run?.phase !== 'choose') return null
-    const config = roundConfig(run)
-    const history = replay(arcadeMode, config, log.actions as ArcadeAction[], log.cursor)
-    return history && { session: { ...meta, kind, run, config, history }, elapsed: log.elapsed }
+    if (run?.phase !== 'round') return null
+    try {
+      const config = roundConfig(run)
+      const history = replay(roundMode, config, log.actions as RoundAction[], log.cursor)
+      return history && { session: { ...meta, kind, run, config, history, spent: readSpent(raw['spent']) }, elapsed: log.elapsed }
+    } catch {
+      return null
+    }
   }
 
   const actions = log.actions as CoreAction[]
@@ -105,26 +118,30 @@ export function loadSession(kind: SessionKind): Restored | null {
   return history && { session: { ...meta, kind, config: valid, history }, elapsed: log.elapsed }
 }
 
-const isItem = (o: unknown): o is ShopItem =>
-  isRecord(o) && typeof o['id'] === 'string' && typeof o['price'] === 'number' && typeof o['sold'] === 'boolean'
-  && (o['kind'] === 'perk' ? o['id'] in PERKS : o['kind'] === 'power' && o['id'] in POWERS)
+const readSpent = (v: unknown): string[] => (Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string') : [])
 
-const isShop = (s: unknown): boolean =>
-  isRecord(s) && Number.isInteger(s['rerolls']) && Array.isArray(s['items']) && s['items'].every(isItem)
+const count = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+const ids = (v: unknown, table: object) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x in table)
+const isArtifact = (a: unknown) =>
+  isRecord(a) && Number.isInteger(a['uid']) && typeof a['id'] === 'string' && a['id'] in ARTIFACTS && count(a['paid']) && (a['level'] === 1 || a['level'] === 2)
+const isEnchants = (v: unknown) =>
+  isRecord(v) && Object.entries(v).every(([k, e]) => Number.isInteger(Number(k)) && isRecord(e) && typeof e['id'] === 'string' && e['id'] in ENCHANTS && count(e['uses']))
 
-function readRun(input: unknown): ArcadeRun | null {
+/** Confere o essencial da corrida; o resto o motor recalcula a partir da seed. */
+export function readRun(input: unknown): ArcadeRun | null {
   if (!isRecord(input)) return null
-  // Corridas de antes das dificuldades eram todas normais.
-  const raw = { difficulty: 'normal', stake: 0, tags: [], ...input }
-  const r = raw as Partial<Record<keyof ArcadeRun, unknown>>
-  const ids = (v: unknown, table: object) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x in table)
-  const ok = typeof r.seed === 'string' && typeof r.difficulty === 'string' && r.difficulty in DIFFICULTIES
-    && Number.isInteger(r.stake) && (r.stake as number) >= 0 && (r.stake as number) <= MAX_STAKE && ids(r.tags, TAGS)
-    && Number.isInteger(r.round) && (r.round as number) >= 1 && (r.round as number) <= TOTAL_ROUNDS
-    && ids(r.perks, PERKS) && ids(r.powers, POWERS) && (r.perks as unknown[]).length <= PERK_SLOTS
-    && [r.coins, r.totalScore, r.bestCombo, r.runsCompleted].every((n) => typeof n === 'number' && n >= 0)
-    && (r.phase === 'playing' || r.phase === 'choose' ? r.shop === null : r.phase === 'shop' && isShop(r.shop) && isRecord(r.earnings))
-  return ok ? (raw as unknown as ArcadeRun) : null
+  const r = input as Partial<Record<keyof ArcadeRun, unknown>>
+  const ok = r.schema === SCHEMA_VERSION && typeof r.seed === 'string' && typeof r.id === 'string'
+    && typeof r.deck === 'string' && r.deck in DECKS && typeof r.difficulty === 'number' && r.difficulty in DIFFICULTIES
+    && Number.isInteger(r.round) && (r.round as number) >= 1
+    && ['round', 'reward', 'shop', 'event', 'summary'].includes(r.phase as string)
+    && [r.coins, r.totalScore, r.nextUid, r.lastRoundScore, r.nextTargetBoost].every(count)
+    && Array.isArray(r.artifacts) && r.artifacts.every(isArtifact) && ids(r.consumables, CONSUMABLES)
+    && Number.isInteger(r.artifactSlots) && (r.artifactSlots as number) <= MAX_ARTIFACT_SLOTS
+    && Number.isInteger(r.consumableSlots) && (r.consumableSlots as number) <= MAX_CONSUMABLE_SLOTS
+    && isEnchants(r.enchants) && isRecord(r.candidates) && isRecord(r.stats)
+    && (r.phase !== 'reward' || isRecord(r.reward)) && (r.phase !== 'shop' || isRecord(r.shop)) && (r.phase !== 'event' || isRecord(r.event))
+  return ok ? (input as unknown as ArcadeRun) : null
 }
 
 /** Corrida salva, em qualquer fase. */

@@ -1,4 +1,4 @@
-import { COLUMN_COUNT, DEAL_SIZE, RUN_LENGTH, RUNS_TO_WIN } from './constants.ts'
+import { RUN_LENGTH } from './constants.ts'
 import type {
   Card, Column, CompletedRun, CoreEvent, MoveAction, Result, RuleError, TableState,
 } from './types.ts'
@@ -47,8 +47,11 @@ export function validateMove(
   return null
 }
 
+/** Uma distribuição põe uma carta em cada coluna: 10 no Clássico, menos nas mesas menores do Arcade. */
+export const dealSize = (table: TableState): number => table.columns.length
+
 export function validateDeal(table: TableState): RuleError | null {
-  if (table.stock.length < DEAL_SIZE) return 'stock-empty'
+  if (table.stock.length === 0 || table.stock.length < dealSize(table)) return 'stock-empty'
   if (table.columns.some((c) => c.length === 0)) return 'empty-column'
   return null
 }
@@ -110,11 +113,12 @@ export function moveCards(
 export function dealRow(table: TableState): Result<TableState, CoreEvent> {
   const error = validateDeal(table)
   if (error) return { ok: false, error }
-  const dealt = table.stock.slice(-DEAL_SIZE).reverse().map((c) => ({ ...c, faceUp: true }))
+  const size = dealSize(table)
+  const dealt = table.stock.slice(-size).reverse().map((c) => ({ ...c, faceUp: true }))
   const columns = table.columns.map((column, i) => [...column, dealt[i] as Card])
   const settled = settle(
-    { ...table, columns, stock: table.stock.slice(0, -DEAL_SIZE) },
-    Array.from({ length: COLUMN_COUNT }, (_, i) => i),
+    { ...table, columns, stock: table.stock.slice(0, -size) },
+    Array.from({ length: size }, (_, i) => i),
   )
   return {
     ok: true,
@@ -123,7 +127,9 @@ export function dealRow(table: TableState): Result<TableState, CoreEvent> {
   }
 }
 
-export const isCleared = (table: TableState): boolean => table.completed.length === RUNS_TO_WIN
+/** Mesa limpa: todas as cartas saíram em sequências. No Clássico, as 8. */
+export const isCleared = (table: TableState): boolean =>
+  table.completed.length > 0 && table.stock.length === 0 && table.columns.every((c) => c.length === 0)
 
 /** Todas as jogadas legais a partir da mesa. */
 export function legalMoves(table: TableState): MoveAction[] {

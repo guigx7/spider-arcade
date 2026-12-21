@@ -1,4 +1,4 @@
-import type { ArcadeEvent } from '../modes/arcade/types.ts'
+import type { RoundEvent } from '../modes/arcade/types.ts'
 import type { Card, TableState } from '../game/types.ts'
 import { isReduced, useSettings } from '../store/settingsStore.ts'
 
@@ -18,7 +18,7 @@ export interface CardCue {
   readonly via?: { readonly column: number; readonly index: number; readonly cards: readonly Card[]; readonly hold: number }
 }
 
-export interface FxCue { readonly at: number; readonly event: ArcadeEvent }
+export interface FxCue { readonly at: number; readonly event: RoundEvent }
 
 export interface Timeline {
   readonly cards: ReadonlyMap<number, CardCue>
@@ -37,7 +37,7 @@ export const currentPace = (): Pace => ({ scale: isReduced() ? 0 : 1 / useSettin
 
 const still = (pace: Pace): CardCue => ({ delay: 0, duration: DUR.settle * pace.scale, flipAt: 0 })
 
-export function buildTimeline(before: TableState, events: readonly ArcadeEvent[], pace: Pace): Timeline {
+export function buildTimeline(before: TableState, events: readonly RoundEvent[], pace: Pace): Timeline {
   const k = pace.scale
   const cards = new Map<number, CardCue>()
   const fx: FxCue[] = []
@@ -68,7 +68,7 @@ export function buildTimeline(before: TableState, events: readonly ArcadeEvent[]
           const card = byId.get(id)
           if (card) staged[i]?.push({ ...card, faceUp: true })
         })
-        t = landing = (9 * DUR.dealStep + DUR.deal) * k
+        t = landing = ((event.cardIds.length - 1) * DUR.dealStep + DUR.deal) * k
         lock = Math.max(lock, t)
         fx.push({ at: 0, event })
         break
@@ -104,14 +104,35 @@ export function buildTimeline(before: TableState, events: readonly ArcadeEvent[]
         fx.push({ at: Math.max(0, t - (13 * DUR.runStep + DUR.run * 0.5) * k), event })
         break
       case 'score':
-      case 'combo':
-      case 'reward':
+      case 'points':
+      case 'coins':
+      case 'gained':
       case 'objective':
+      case 'eligible':
+      case 'lifted':
         fx.push({ at: t * 0.9, event })
         break
-      case 'power':
+      case 'used':
+      case 'peek':
         fx.push({ at: 0, event })
         break
+      case 'stash': {
+        // A carta sai da coluna para o espaço do Armazenamento.
+        staged[event.from]?.pop()
+        cards.set(event.cardId, { delay: 0, duration: DUR.move * k, flipAt: 0 })
+        landing = t = Math.max(t, DUR.move * k)
+        fx.push({ at: 0, event })
+        break
+      }
+      case 'unstash': {
+        // E volta como um movimento comum, de onde estiver guardada.
+        cards.set(event.card.id, { delay: 0, duration: DUR.move * k, flipAt: 0 })
+        staged[event.to]?.push(event.card)
+        byId.set(event.card.id, event.card)
+        landing = t = Math.max(t, DUR.move * k)
+        fx.push({ at: landing * 0.7, event })
+        break
+      }
       case 'win':
         fx.push({ at: t + 250 * k, event })
         break

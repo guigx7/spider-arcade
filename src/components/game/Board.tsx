@@ -4,17 +4,21 @@ import { currentPace, freezeTimeline } from '../../animation/timeline'
 import { RANK_NAME, SUIT_NAME } from '../../game/constants'
 import { movableStart, validateDeal } from '../../game/rules'
 import type { Card } from '../../game/types'
-import { powerTargets } from '../../modes/arcade/mode'
+import { canDrop } from '../../game/rules'
+import { DECKS, DIFFICULTIES } from '../../modes/arcade/balance'
+import { enchantOf, targetsFor } from '../../modes/arcade/round'
+import { heldNow } from '../../modes/arcade/run'
+import { faceUrl } from '../../art/sprites'
 import { useBoard } from '../../store/boardStore'
-import { deal, pickTargets } from '../../store/interactions'
+import { deal, pickStash, pickTargets, STASH } from '../../store/interactions'
 import { arcadeSnapshotOf, snapshotOf, type Session } from '../../store/session'
 import { useSettings } from '../../store/settingsStore'
 import { DIFFICULTY_NAME, suitsLabel } from '../../utils/format'
-import { DIFFICULTIES } from '../../modes/arcade/catalog'
 import { PlayingCard, type CardMark } from './PlayingCard'
 import { useBoardPointer } from './useBoardPointer'
 import { TableEmblem } from './TableEmblem'
 import { Web } from './Web'
+import { BossSpider } from './BossSpider'
 import { PixelIcon } from '../ui/PixelIcon'
 import { useStats } from '../../store/statsStore'
 import { useGame } from '../../store/gameStore'
@@ -22,16 +26,23 @@ import type { SuitCount } from '../../game/types'
 
 const MODE_NAME = { classic: 'Clássico', daily: 'Desafio diário', arcade: 'Arcade' } as const
 
+const RANK_SHORT: Record<number, string> = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }
+const SUIT_GLYPH = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' } as const
+const cardLabel = (card: Card) => `${RANK_SHORT[card.rank] ?? card.rank}${SUIT_GLYPH[card.suit]}`
+
 export function Board({ session }: { session: Session }) {
   const ref = useRef<HTMLDivElement>(null)
   const [layout, setLayout] = useState<BoardLayout | null>(null)
   useBoardPointer(ref)
+  // A mesa do Arcade muda de tamanho conforme a rodada: colunas e espaços de sequência.
+  const columns = snapshotOf(session).table.columns.length
+  const slots = session.kind === 'arcade' ? session.config.sets.length : 8
 
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return
     const measure = () => {
-      const next = computeLayout(element.clientWidth, element.clientHeight, devicePixelRatio || 1)
+      const next = computeLayout(element.clientWidth, element.clientHeight, devicePixelRatio || 1, columns, slots)
       setLiveBoard({ layout: next, element })
       setLayout(next)
     }
@@ -51,7 +62,7 @@ export function Board({ session }: { session: Session }) {
       observer.disconnect()
       setLiveBoard(null)
     }
-  }, [])
+  }, [columns, slots])
 
   return (
     <div
@@ -63,7 +74,7 @@ export function Board({ session }: { session: Session }) {
       data-autofocus
     >
       <TableEmblem className="board-web" />
-      <span className="board-spider" aria-hidden="true"><PixelIcon name="spider" /></span>
+      {!(session.kind === 'arcade' && session.config.boss) && <span className="board-spider" aria-hidden="true"><PixelIcon name="spider" /></span>}
       {layout && <BoardContents session={session} layout={layout} />}
     </div>
   )
@@ -73,8 +84,14 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
   const theme = useSettings((s) => s.theme)
   const deck = useSettings((s) => s.deck)
   const b = useBoard()
+  // A aranha do chefe só desce quando o jogador aceita o desafio.
+  const briefing = useGame((g) => g.briefing)
   const { table } = snapshotOf(session)
-  const wild = session.kind === 'arcade' && arcadeSnapshotOf(session).arcade.wild
+  const round = session.kind === 'arcade' ? arcadeSnapshotOf(session).round : null
+  const wild = round?.teleport ?? false
+  const size = table.columns.length
+  // A Coluna Presa do Carcereiro abre na primeira sequência.
+  const blocked = session.kind === 'arcade' && table.completed.length === 0 ? session.config.blocked : null
 
   const places = useMemo(() => placeCards(table, layout), [table, layout])
   // Ordem fixa por id: a posição no DOM nunca muda, só o transform.
@@ -84,7 +101,14 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
   )
   const starts = useMemo(() => table.columns.map(movableStart), [table])
   const targets = useMemo(() => {
-    if (b.targeting && session.kind === 'arcade') return powerTargets(session.config, arcadeSnapshotOf(session), b.targeting)
+    if (b.targeting === STASH && round?.stash) {
+      const card = round.stash
+      return table.columns.flatMap((column, i) => (canDrop(card, column) && i !== blocked ? [i] : []))
+    }
+    if (b.targeting && session.kind === 'arcade') {
+      const held = heldNow(arcadeSnapshotOf(session), session.spent).find((h) => h.key === b.targeting)
+      return held ? targetsFor(session.config, arcadeSnapshotOf(session), held) : []
+    }
     return b.selection ? pickTargets(b.selection.column, b.selection.index) : []
     // `table` e `wild` entram porque pickTargets lê a partida atual da store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -92,10 +116,10 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
 
   const hintMove = b.hint?.kind === 'move' ? b.hint.move : null
   const dealError = validateDeal(table)
-  const deals = table.stock.length / 10
+  const deals = table.stock.length / size
 
   const markOf = (zone: string, column: number, index: number): CardMark => {
-    if (zone === 'stock') return b.hint?.kind === 'deal' && index >= table.stock.length - 10 ? 'hint' : 'none'
+    if (zone === 'stock') return b.hint?.kind === 'deal' && index >= table.stock.length - size ? 'hint' : 'none'
     if (zone !== 'column') return 'none'
     if (b.selection?.column === column && index >= b.selection.index) return 'selected'
     const isTop = index === (table.columns[column]?.length ?? 0) - 1
@@ -108,11 +132,14 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
 
   return (
     <>
-      <RunSlots layout={layout} done={table.completed.length} ghost={session.kind === 'classic' ? session.config.suits : null} />
-      {!layout.compact && layout.width > 900 && (
+      <RunSlots layout={layout} done={table.completed.length} ghost={session.kind === 'classic' ? session.config.suits : null} calm={session.kind === 'arcade'} />
+      {session.kind === 'arcade' && session.config.boss && !briefing && (
+        <BossSpider key={`${session.run.seed}:${session.run.round}`} boss={session.config.boss} layout={layout} />
+      )}
+      {!layout.compact && layout.width > 900 && !(session.kind === 'arcade' && session.config.boss) && (
         <p className="board-tag" style={{ top: layout.slots[0]?.y, height: layout.cardH * layout.slotScale }}>
           {MODE_NAME[session.kind]}
-          <span>{session.kind === 'arcade' ? DIFFICULTIES[session.run.difficulty].name : DIFFICULTY_NAME[session.config.suits]}, {suitsLabel(session.config.suits)}</span>
+          <span>{session.kind === 'arcade' ? `${DECKS[session.run.deck].name}, ${DIFFICULTIES[session.run.difficulty].name}` : `${DIFFICULTY_NAME[session.config.suits]}, ${suitsLabel(session.config.suits)}`}</span>
         </p>
       )}
       {table.columns.map((column, i) => {
@@ -126,9 +153,11 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
             data-column={i}
             data-mark={mark}
             data-focused={(b.focusVisible && b.focus.column === i && empty) || undefined}
+            data-blocked={blocked === i || undefined}
             style={{ left: layout.columnX[i], top: layout.columnY, width: layout.cardW, height: layout.columnH }}
           >
             <span style={{ height: layout.cardH }}><Web rings={4} /></span>
+            {blocked === i && <b className="column-lock" title="Coluna presa até a primeira sequência"><PixelIcon name="lock" /></b>}
           </div>
         )
       })}
@@ -161,15 +190,18 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
             layout={layout}
             theme={theme}
             deck={deck}
+            peek={round?.known.includes(card.id) ? cardLabel(card) : undefined}
+            enchant={session.kind === 'arcade' && round ? enchantOf(session.config, round, card.id)?.id : undefined}
           />
         )
       })}
+      {round && session.kind === 'arcade' && <StashSlot layout={layout} card={round.stash} active={b.targeting === STASH} has={heldNow(arcadeSnapshotOf(session), session.spent).some((h) => h.id === 'storage') || round.stash !== null} />}
       {deals > 0 && (
         <button
           type="button"
           className="stock-button"
           onClick={deal}
-          aria-label={`Distribuir 10 cartas. Restam ${deals} distribuições`}
+          aria-label={`Distribuir ${size} cartas. Restam ${deals} distribuições`}
           aria-disabled={dealError !== null}
           style={{
             left: layout.stock.x - 6, top: layout.stock.y - 6,
@@ -188,12 +220,35 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
   )
 }
 
+/** Espaço do Armazenamento, à esquerda do monte: a carta guardada volta com um toque e outro na coluna. */
+function StashSlot({ layout, card, active, has }: { layout: BoardLayout; card: Card | null; active: boolean; has: boolean }) {
+  const deck = useSettings((s) => s.deck)
+  if (!has) return null
+  const w = layout.cardW * layout.stock.scale
+  const h = layout.cardH * layout.stock.scale
+  const style = { left: layout.stock.x - w - 22, top: layout.stock.y, width: w, height: h }
+  if (!card) return <div className="stash-slot" style={style} title="Espaço do Armazenamento" aria-hidden="true"><PixelIcon name="pouch" /></div>
+  return (
+    <button
+      type="button"
+      className="stash-slot"
+      data-full
+      aria-pressed={active}
+      aria-label={`Carta guardada: ${RANK_NAME[card.rank]} de ${SUIT_NAME[card.suit]}. Toque e escolha a coluna`}
+      style={style}
+      onClick={pickStash}
+    >
+      <img src={faceUrl(card.suit, card.rank, true, deck)} alt="" draggable={false} />
+    </button>
+  )
+}
+
 /**
  * Os 8 espaços do topo são o contador da partida: cada um acende quando a
  * última carta da sequência pousa, os acesos pulsam juntos e o próximo
  * vazio fica mais inquieto conforme a vitória se aproxima.
  */
-function RunSlots({ layout, done, ghost }: { layout: BoardLayout; done: number; ghost: SuitCount | null }) {
+function RunSlots({ layout, done, ghost, calm }: { layout: BoardLayout; done: number; ghost: SuitCount | null; calm: boolean }) {
   const lit = useBoard((s) => s.lit)
   const splits = useStats((s) => (ghost ? s.classic[ghost].splits : null))
   // Quantas sequências a sua vitória mais rápida já tinha a esta altura.
@@ -229,10 +284,12 @@ function RunSlots({ layout, done, ghost }: { layout: BoardLayout; done: number; 
   // A teia do fundo se tece conforme as sequências acendem, e a aranha desce pelo fio.
   useEffect(() => {
     const board = refs.current[0]?.parentElement
-    board?.style.setProperty('--weave', String(shown / 8))
-  }, [shown])
+    board?.style.setProperty('--weave', String(shown / layout.slots.length))
+  }, [shown, layout.slots.length])
 
-  const tension = shown >= 7 ? 2 : shown >= 5 ? 1 : 0
+  const total = layout.slots.length
+  // O pisca de tensão é do Clássico, nas 8 sequências. No Arcade os espaços ficam parados.
+  const tension = calm ? 0 : shown >= total - 1 ? 2 : shown >= total - 3 ? 1 : 0
   return layout.slots.map((slot, i) => (
     <div
       key={i}

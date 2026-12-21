@@ -1,18 +1,18 @@
 import type { IconName } from '../../art/icons'
-import type { PerkId, PowerId, ShopItem } from '../../modes/arcade/types'
+import type { ArtifactId, ConsumableId } from '../../modes/arcade/types'
 import { PixelIcon } from '../ui/PixelIcon'
 
-const POWER_ICONS: Record<PowerId, IconName> = {
-  lantern: 'lantern', leap: 'leap', dye: 'brush', hourglass: 'hourglass', spark: 'bolt', comb: 'comb',
+const ARTIFACT_ICONS: Record<ArtifactId, IconName> = {
+  'copper-web': 'web', 'golden-core': 'coin', 'glass-eye': 'eye', 'vault-key': 'key', 'polished-glass': 'gem', 'lucky-token': 'tag',
+  'open-gate': 'arrow', domino: 'cards', 'solar-crown': 'crown', 'empty-dungeon': 'mountain', 'silver-thread': 'spool',
+  'hidden-map': 'map', 'reserve-battery': 'bolt', 'alchemy-kit': 'weight', 'spectral-engine': 'moon', 'dark-mirror': 'mirror',
+  'broken-clock': 'clock', overload: 'flame', 'etched-sigil': 'rune', 'cursed-coin': 'coins', 'deep-reserve': 'rocket',
+  'chaos-heart': 'heart', 'golden-spider': 'spider', 'web-of-fate': 'hourglass',
 }
-const PERK_ICONS: Record<PerkId, IconName> = {
-  goldenThread: 'spool', elasticSilk: 'web', eightLegs: 'spider', compoundEye: 'eye', silkPouch: 'pouch',
-  rewinder: 'rewind', hotStart: 'flame', forager: 'rocket', kingsWeb: 'crown', highCeiling: 'mountain',
-  heavyBody: 'weight', venom: 'drop', patience: 'clock', trophy: 'trophy', redWidow: 'heart',
-  nightSpinner: 'moon', miser: 'coins', firstBite: 'fang', queenOfWebs: 'gem',
+const CONSUMABLE_ICONS: Record<ConsumableId, IconName> = {
+  vision: 'lantern', dig: 'shovel', transmute: 'brush', storage: 'pouch', 'second-chance': 'rewind', reorganize: 'comb',
+  teleport: 'leap', purify: 'drop',
 }
 
-export const PowerIcon = ({ id }: { id: PowerId }) => <PixelIcon name={POWER_ICONS[id]} />
-export const PerkIcon = ({ id }: { id: PerkId }) => <PixelIcon name={PERK_ICONS[id]} />
-export const ItemIcon = ({ item }: { item: Pick<ShopItem, 'kind' | 'id'> }) =>
-  item.kind === 'perk' ? <PerkIcon id={item.id as PerkId} /> : <PowerIcon id={item.id as PowerId} />
+export const ArtifactIcon = ({ id }: { id: ArtifactId }) => <PixelIcon name={ARTIFACT_ICONS[id]} />
+export const ConsumableIcon = ({ id }: { id: ConsumableId }) => <PixelIcon name={CONSUMABLE_ICONS[id]} />

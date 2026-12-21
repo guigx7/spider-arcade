@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createBot } from '../../game/bot'
 import { dateKey } from '../../modes/daily'
-import { loadRun, loadSession, savedSessions } from '../../services/sessionStorage'
+import { explorePath } from '../../modes/arcade/simulate'
+import { isEligible } from '../../modes/arcade/round'
+import { loadRun, loadSession, retireLegacyArcade, savedSessions } from '../../services/sessionStorage'
 import { useGame } from '../gameStore'
-import { snapshotOf } from '../session'
+import { arcadeSnapshotOf, snapshotOf } from '../session'
 import { addClassic, betterDaily, dailyStreak, emptyStats, useStats } from '../statsStore'
 
 const game = () => useGame.getState()
@@ -96,54 +98,90 @@ describe('fim de partida', () => {
 })
 
 describe('arcade na store', () => {
-  it('limita o desfazer por rodada', () => {
-    game().startArcade('LIM')
+  const arcade = () => {
+    const { session } = game()
+    if (session?.kind !== 'arcade') throw new Error('sem corrida')
+    return session
+  }
+  /** Joga o melhor caminho de várias partidas exploratórias. */
+  function playToGoal(): boolean {
+    game().beginRound()
+    for (const action of explorePath(arcade().config, 'teste', 48)) {
+      if (isEligible(arcade().config, arcadeSnapshotOf(arcade())) || game().dispatch(action) !== null) break
+    }
+    return isEligible(arcade().config, arcadeSnapshotOf(arcade()))
+  }
+
+  it('o briefing segura a mesa até começar', () => {
+    game().startArcade('BRIEF')
+    expect(game().briefing).toBe(true)
+    expect(game().dispatch({ t: 'deal' })).toBe('finished')
+    game().beginRound()
+    expect(game().dispatch({ t: 'deal' })).toBeNull()
+  })
+
+  it('limita o desfazer por rodada, pela dificuldade', () => {
+    game().startArcade('LIM', 'classic', 3)
     playSome(8)
     let n = 0
     while (game().undo()) n++
-    expect(n).toBe(5)
+    expect(n).toBe(3)
   })
 
-  it('vence, guarda a loja, retoma e avança', () => {
+  it('meta batida: avança, escolhe recompensa, passa pela loja e abre a rodada 2', () => {
     game().startArcade('RUN1')
-    playSome(300)
-    expect(game().session?.status).toBe('won')
-    expect(loadRun()?.phase).toBe('shop')
+    expect(playToGoal()).toBe(true)
+    game().advanceRound()
+    expect(arcade().run.phase).toBe('reward')
+    expect(game().outcome?.kind).toBe('arcade')
+    expect(loadRun()?.phase).toBe('reward')
+    // Recarregar entre rodadas volta ao mesmo ponto.
     useGame.setState({ session: null, outcome: null })
     expect(game().resume('arcade')).toBe(true)
-    game().shop({ t: 'leave' })
-    const { session } = game()
-    expect(session?.kind === 'arcade' && session.run.round).toBe(2)
+    expect(arcade().run.phase).toBe('reward')
+    expect(game().reward(null)).toBeNull()
+    expect(arcade().run.phase).toBe('shop')
+    expect(game().shop({ t: 'leave' })).toBeNull()
+    expect([arcade().run.round, arcade().run.phase]).toEqual([2, 'round'])
     expect(useStats.getState().classic[1].played).toBe(0)
   })
 
-  it('dificuldade fica na corrida, no save e no recorde', () => {
-    game().startArcade('DIF', 'hard')
-    const s = game().session
-    expect(s?.kind === 'arcade' && s.run.difficulty).toBe('hard')
+  it('poder usado não volta com o desfazer', () => {
+    game().startArcade('POWER', 'spectral')
+    game().beginRound()
+    const key = arcadeSnapshotOf(arcade()).round.hand.find((h) => h.id === 'dig')?.key ?? ''
+    const column = arcadeSnapshotOf(arcade()).table.columns.findIndex((c) => c.some((k) => !k.faceUp))
+    playSome(1)
+    expect(game().dispatch({ t: 'use', key, column })).toBeNull()
+    expect(game().undo()).toBe(true)
+    expect(arcade().spent).toContain(key)
+    expect(game().dispatch({ t: 'use', key, column })).toBe('not-available')
+  })
+
+  it('baralho e dificuldade ficam na corrida e no recorde', () => {
+    game().startArcade('DIF', 'golden', 2)
+    expect([arcade().run.deck, arcade().run.difficulty, arcade().run.coins]).toEqual(['golden', 2, 14])
     game().giveUpRun()
-    expect(useStats.getState().arcadeBy.hard.played).toBe(1)
-    expect(useStats.getState().arcadeBy.normal.played).toBe(0)
+    expect(useStats.getState().arcadeBy['golden:2']?.played).toBe(1)
+    expect(useStats.getState().arcadeBy['classic:1']).toBeUndefined()
+    expect(useStats.getState().arcadeLog[0]?.seed).toBe('DIF')
   })
 
-  it('pular rodada troca a mesa e não pula chefe', () => {
-    game().startArcade('SKIP')
-    game().skipRound()
-    let s = game().session
-    expect(s?.kind === 'arcade' && [s.run.round, s.run.phase]).toEqual([2, 'choose'])
-    expect(game().dispatch({ t: 'deal' })).toBe('finished')
-    game().skipRound()
-    game().skipRound()
-    s = game().session
-    expect(s?.kind === 'arcade' && s.run.round).toBe(3)
-    expect(s?.kind === 'arcade' && s.config.boss).not.toBeNull()
-  })
-
-  it('desistir registra a corrida', () => {
+  it('desistir no meio da rodada leva ao resumo e registra uma vez', () => {
     game().startArcade('QUIT')
-    game().giveUpRun()
+    game().beginRound()
+    game().giveUpRound()
+    expect(arcade().run.phase).toBe('summary')
+    expect(arcade().run.end).toEqual({ won: false, reason: 'gave-up' })
     expect(useStats.getState().arcade.played).toBe(1)
     expect(loadRun()).toBeNull()
+  })
+
+  it('corrida de um Arcade antigo sai do save sem apagar estatística', () => {
+    localStorage.setItem('spidercade:session:arcade', JSON.stringify({ v: 2, kind: 'arcade', savedAt: 1, run: {}, log: null }))
+    expect(retireLegacyArcade()).toBe(true)
+    expect(loadRun()).toBeNull()
+    expect(retireLegacyArcade()).toBe(false)
   })
 })
 

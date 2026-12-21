@@ -270,3 +270,65 @@
 .game > :is(.hud, .arcade-bar, .controls) { position: relative; z-index: 2; }
 :root[data-motion='reduced'] :is(.run-slot, .run-slot::after, .board-spider, .rhythm) { animation: none !important; }
 :root[data-motion='reduced'] .board { transition: none; }
+
+/* ---------- Arcade V2: mesa e barra ---------- */
+.artifact-row span { display: grid; border-radius: 4px; &[data-level] svg { box-shadow: inset 0 0 0 2px var(--reward); } }
+.power .toll { display: inline-flex; align-items: center; gap: 2px; font-style: normal; font-size: 0.75rem; color: var(--danger); & svg { width: 12px; height: 12px; } }
+.arcade-bar .advance.btn { flex: none; flex-direction: column; gap: 0; line-height: 1.1; & small { font-size: 0.72rem; font-weight: 400; } }
+.meter[data-done] dt { color: var(--primary); }
+.meter-coins dd { display: flex; align-items: center; justify-content: center; gap: 0.3rem; color: var(--reward); & svg { width: 18px; height: 18px; } }
+.column-slot[data-blocked] > span { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, transparent); }
+.column-lock { position: absolute; top: -22px; left: 50%; translate: -50% 0; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 4px; background: var(--danger); color: #fff6dc; pointer-events: none; & svg { width: 14px; height: 14px; } }
+.card-peek { position: absolute; top: 4%; left: 6%; padding: 1px 4px; border-radius: 3px; font-family: var(--display); font-size: clamp(9px, 1.1vw, 15px); line-height: 1.1; color: #191329; background: #fff6dc; border: 1px solid #191329; pointer-events: none; }
+.card-enchant { position: absolute; right: 5%; bottom: 4%; width: 18%; aspect-ratio: 1; pointer-events: none; image-rendering: pixelated;
+  background: var(--enchant, var(--reward)); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); box-shadow: inset 0 0 0 2px #191329; }
+.card[data-enchant='gilded'] { --enchant: #e8b83a; }
+.card[data-enchant='spectral'] { --enchant: #8fd6ff; }
+.card[data-enchant='crystal'] { --enchant: #d9a6ff; }
+.card[data-enchant='evolving'] { --enchant: #7ad66b; }
+.card[data-enchant='chameleon'] { --enchant: #ff9b5c; }
+.card[data-enchant='cursed'] { --enchant: #b02a3a; }
+.card[data-enchant='cursed'] .card-enchant { clip-path: polygon(20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%); }
+.stash-slot { position: absolute; display: grid; place-items: center; padding: 0; border-radius: 6px; border: 2px dashed color-mix(in srgb, var(--table-line) 70%, transparent); background: rgb(0 0 0 / 0.16); color: var(--table-line);
+  & svg { width: 40%; height: auto; opacity: 0.6; }
+  & img { width: 100%; height: 100%; image-rendering: pixelated; border-radius: 4px; }
+  &[data-full] { border-style: solid; border-color: var(--reward); cursor: pointer; }
+  &[aria-pressed='true'] { border-color: var(--selected); translate: 0 -4px; }
+  &:focus-visible { outline: 3px solid var(--selected); outline-offset: 2px; }
+}
+/* No celular o poder mostra só o ícone; o nome segue no rótulo acessível e na dica. */
+@media (max-width: 520px) { .powers .power.btn > span { display: none; } .powers .power.btn { padding: 0; justify-content: center; } }
+
+/* ---------- Aranha do chefe ---------- */
+/* Desce pelo fio quando a rodada abre, balança como a mascote do menu e fica pendurada no vão do topo. */
+.boss-spider { position: absolute; z-index: 2; pointer-events: none; transform-origin: 50% calc(var(--fall) * -1);
+  animation: boss-drop 1500ms 250ms both;
+  & .thread { position: absolute; left: calc(50% - var(--px) / 2); bottom: calc(100% - var(--px) * 9); width: var(--px); height: 2000px; background: color-mix(in srgb, var(--table-line) 55%, white); opacity: 0.85; }
+  & .body { display: block; position: relative; width: 100%; height: 100%; transform-origin: 50% 20%; animation: boss-breathe 2.4s 2s steps(3) infinite alternate; }
+  & img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  & .pose { visibility: hidden; }
+  & .pose-blink { animation: pose-blink 5.3s 2.6s steps(1) infinite; }
+  & .pose-step { animation: pose-step 6.7s 3.4s steps(1) infinite; }
+  &[data-act] { & .pose-act { visibility: visible; } & .pose-step, & .pose-blink { animation: none; } & .body { animation: boss-act 900ms steps(6) both; } }
+}
+/* O Monólito cai em trancos; a Névoa entra sumindo e voltando. */
+.boss-spider[data-boss='monolith'] { animation: boss-slam 1200ms 250ms both; }
+.boss-spider[data-boss='fog'] .body { animation: boss-fade 1500ms 250ms steps(1) both, boss-breathe 2.4s 2s steps(3) infinite alternate; }
+.boss-spider[data-boss='fog'][data-act] .body { animation: boss-fade 900ms steps(1) both; }
+@keyframes boss-drop {
+  0% { transform: translateY(var(--fall)) rotate(0); animation-timing-function: cubic-bezier(0.25, 0.7, 0.3, 1); }
+  48% { transform: translateY(8%) rotate(5deg); animation-timing-function: ease-in-out; }
+  66% { transform: translateY(-6%) rotate(-3.5deg); animation-timing-function: ease-in-out; }
+  84% { transform: translateY(2%) rotate(1.5deg); animation-timing-function: ease-in-out; }
+  100% { transform: none; }
+}
+@keyframes boss-slam {
+  0% { transform: translateY(var(--fall)); } 18% { transform: translateY(calc(var(--fall) * 0.62)); } 36% { transform: translateY(calc(var(--fall) * 0.3)); }
+  54%, 100% { transform: none; }
+}
+@keyframes boss-breathe { to { transform: scale(1.03, 0.95); } }
+@keyframes boss-act { 0% { transform: scale(1.12, 0.86); } 30% { transform: translateY(-6%) scale(0.95, 1.06); } 60% { transform: scale(1.04, 0.97); } 100% { transform: none; } }
+@keyframes boss-fade { 0%, 30%, 60% { opacity: 1; } 15%, 45%, 75% { opacity: 0.3; } 100% { opacity: 1; } }
+.boss-spider[data-boss='monolith'] { animation-timing-function: steps(1); }
+:root[data-motion='reduced'] .boss-spider, :root[data-motion='reduced'] .boss-spider * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .boss-spider, .boss-spider * { animation: none !important; } }

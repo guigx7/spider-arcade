@@ -3,6 +3,8 @@ import { THEMES, type ThemeId } from '../themes/themes.ts'
 import { drawDeckBack, drawFace, type DeckId } from './cardArt.ts'
 import { drawLetter, drawSpider, logoInk, type LogoLetter, type SpiderPose } from './logo.ts'
 import type { PixelGrid } from './pixelGrid.ts'
+import type { BossId } from '../modes/arcade/types.ts'
+import { drawBossSpider, type BossPose } from './bossSpiders.ts'
 
 /** Converte a arte em imagens, uma vez por carta. O PNG fica em data URL: sem rede e sem requisição. */
 const SCALE = 4
@@ -51,3 +53,6 @@ export const letterUrl = (theme: ThemeId, letter: LogoLetter, row: 0 | 1): strin
   cached(`logo:${theme}:${row}${letter}`, () => drawLetter(letter, row, ink(theme, row === 0 ? 'primary' : 'reward')))
 export const spiderUrl = (theme: ThemeId, pose: SpiderPose): string =>
   cached(`spider:${theme}:${pose}`, () => drawSpider(ink(theme, 'selected'), pose))
+
+export const bossSpiderUrl = (id: BossId, pose: BossPose): string =>
+  cached(`boss:${id}:${pose}`, () => drawBossSpider(id, pose))

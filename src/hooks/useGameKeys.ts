@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { heldNow } from '../modes/arcade/run'
 import { activateFocus, cancel, deal, hint, moveFocus, redoMove, undoMove, castPower } from '../store/interactions'
 import { arcadeSnapshotOf } from '../store/session'
 import { useGame } from '../store/gameStore'
@@ -42,6 +43,7 @@ export function useGameKeys(active: boolean, askRestart: () => void): void {
         case 'y': run(redoMove); break
         case 'h': run(hint); break
         case 'd': run(deal); break
+        case 'a': run(() => { useGame.getState().advanceRound() }); break
         case 'r': run(askRestart); break
         case 'm': run(() => { useSettings.getState().update({ muted: !useSettings.getState().muted }) }); break
         case 'f': run(() => { void toggleFullscreen() }); break
@@ -52,8 +54,8 @@ export function useGameKeys(active: boolean, askRestart: () => void): void {
           const { session } = useGame.getState()
           const slot = Number(key) - 1
           if (session?.kind !== 'arcade' || !Number.isInteger(slot)) return
-          const power = arcadeSnapshotOf(session).arcade.powers[slot]
-          if (power) run(() => { castPower(power) })
+          const held = heldNow(arcadeSnapshotOf(session), session.spent)[slot]
+          if (held) run(() => { castPower(held.key) })
         }
       }
     }

@@ -1,17 +1,18 @@
 import { rateMove } from './hints.ts'
 import { legalMoves, validateDeal } from './rules.ts'
-import type { CoreAction, TableState } from './types.ts'
+import type { CoreAction, MoveAction, TableState } from './types.ts'
 
 /**
  * Jogador automático guloso com memória. Serve para testes e balanceamento,
  * nunca entra na partida.
  */
-export function createBot(): (table: TableState) => CoreAction | null {
+export function createBot(allow: (move: MoveAction, table: TableState) => boolean = () => true): (table: TableState) => CoreAction | null {
   const seen = new Set<string>()
   const keyOf = (t: TableState) => t.columns.map((c) => c.map((k) => k.id).join(',')).join('|')
   return (table) => {
     seen.add(keyOf(table))
     const options = legalMoves(table)
+      .filter((move) => allow(move, table))
       .map((move) => ({ move, value: rateMove(table, move) }))
       .filter(({ move }) => {
         const source = table.columns[move.from] ?? []

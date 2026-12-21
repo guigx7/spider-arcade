@@ -1,100 +1,128 @@
 import type { ReactNode } from 'react'
-import { PERK_IDS, PERKS, POWER_IDS, POWERS, PERK_SLOTS, RARITY_NAME } from '../../modes/arcade/catalog'
-import { canUsePower, powerSlots, powerTargets } from '../../modes/arcade/mode'
-import type { PowerId } from '../../modes/arcade/types'
+import { ARCHETYPES, ARTIFACT_IDS, ARTIFACTS } from '../../modes/arcade/artifacts'
+import { POINTS } from '../../modes/arcade/balance'
+import { BOSS_IDS, BOSSES, CONSUMABLE_IDS, CONSUMABLES, ENCHANT_IDS, ENCHANTS, RARITY_NAME } from '../../modes/arcade/content'
+import { canUse, targetsFor } from '../../modes/arcade/round'
+import { heldNow } from '../../modes/arcade/run'
+import type { ConsumableId } from '../../modes/arcade/types'
 import { arcadeSnapshotOf, type ArcadeSession } from '../../store/session'
-import { PerkIcon, PowerIcon } from '../game/arcadeIcons'
+import { ArtifactIcon, ConsumableIcon } from '../game/arcadeIcons'
 import { MiniColumn } from '../game/MiniCards'
 import { Button } from '../ui/Button'
 import { PixelIcon } from '../ui/PixelIcon'
 
-const DEMOS: Record<PowerId, readonly [ReactNode, ReactNode]> = {
-  lantern: [
+const DEMOS: Partial<Record<ConsumableId, readonly [ReactNode, ReactNode]>> = {
+  dig: [
     <MiniColumn key="a" cards={['back', 'back', ['spades', 5]]} />,
     <MiniColumn key="b" cards={['back', ['hearts', 9], ['spades', 5]]} />,
   ],
-  leap: [
+  teleport: [
     <><MiniColumn key="a" cards={[['hearts', 4]]} /><MiniColumn key="b" cards={[['spades', 9]]} lift={1} /></>,
     <MiniColumn key="c" cards={[['hearts', 4], ['spades', 9]]} />,
   ],
-  dye: [
-    <MiniColumn key="a" cards={[['spades', 8], ['hearts', 7], ['diamonds', 6]]} />,
-    <MiniColumn key="b" cards={[['spades', 8], ['spades', 7], ['spades', 6]]} />,
+  transmute: [
+    <MiniColumn key="a" cards={[['spades', 8], ['hearts', 7]]} />,
+    <MiniColumn key="b" cards={[['spades', 8], ['spades', 7]]} />,
   ],
-  hourglass: [<Tally key="a" label="Restam" value="10" />, <Tally key="b" label="Restam" value="22" lit />],
-  spark: [<Tally key="a" label="Pontos" value="+20" />, <Tally key="b" label="Pontos" value="+40" lit />],
-  comb: [
+  reorganize: [
     <MiniColumn key="a" cards={[['spades', 4], ['hearts', 9], ['spades', 6]]} />,
     <MiniColumn key="b" cards={[['hearts', 9], ['spades', 6], ['spades', 4]]} />,
   ],
 }
 
-function Tally({ label, value, lit }: { label: string; value: string; lit?: boolean }) {
-  return <span className="tally" data-lit={lit || undefined}><small>{label}</small><b>{value}</b></span>
-}
-
-/** Guia dos poderes. Durante a corrida mostra também o que está na mão e deixa usar dali mesmo. */
-export function PowersPanel({ session, onUse }: { session?: ArcadeSession; onUse?: (power: PowerId) => void }) {
+/**
+ * Guia do Arcade. Durante a corrida mostra o que está na mão e na fileira, e
+ * deixa usar os poderes dali mesmo.
+ */
+export function PowersPanel({ session, onUse }: { session?: ArcadeSession; onUse?: (key: string) => void }) {
   const state = session && arcadeSnapshotOf(session)
-  const held = state?.arcade.powers ?? []
-  const usable = (power: PowerId) => session !== undefined && state !== undefined && (
-    POWERS[power].targeted ? powerTargets(session.config, state, power).length > 0 : canUsePower(session.config, state, { t: 'power', power })
-  )
-  // O que o jogador tem na mão vem primeiro.
-  const powers = [...POWER_IDS].sort((a, b) => Number(held.includes(b)) - Number(held.includes(a)))
-  const owned = session?.run.perks ?? []
-  const perks = [...PERK_IDS].sort((a, b) => Number(owned.includes(b)) - Number(owned.includes(a)))
+  const hand = session && state ? heldNow(state, session.spent) : []
+  const usable = (key: string) => {
+    const held = hand.find((h) => h.key === key)
+    if (!session || !state || !held) return false
+    return CONSUMABLES[held.id].targeted ? targetsFor(session.config, state, held).length > 0 : canUse(session.config, state, { t: 'use', key })
+  }
+  const owned = new Set(session?.run.artifacts.map((a) => a.id) ?? [])
   return (
     <div className="guide" data-live={session !== undefined || undefined}>
       <section className="panel guide-intro">
-        <h2>Como usar</h2>
+        <h2>A conta</h2>
         <ol className="steps">
-          <li><b>Ganhe</b><span>A corrida começa com um poder. Sequências completas dão outros, e a loja vende.</span></li>
-          <li><b>Toque</b><span>Eles ficam acima da mesa. Toque no poder, ou use as teclas 1 a {session ? powerSlots(owned) : 4}.</span></li>
-          <li><b>Mire</b><span>Tinta e Pente pedem um alvo: escolha uma das colunas destacadas. Esc cancela.</span></li>
+          <li><b>Pontue</b><span>Revelar carta vale {POINTS.reveal}, esvaziar coluna {POINTS.column}, sequência {POINTS.sequence}, e cada sequência seguida sem distribuir soma {POINTS.cascade} de cascata.</span></li>
+          <li><b>Multiplique</b><span>Na sequência, os artefatos entram da esquerda para a direita: primeiro os pontos, depois o +mult, por fim os ×mult.</span></li>
+          <li><b>Avance</b><span>Com a meta e o mínimo de sequências, o botão Avançar aparece. Seguir jogando só soma.</span></li>
         </ol>
-        <p className="note">Usar um poder não gasta movimento nem quebra o combo. Cada um some depois do uso.</p>
-        {session?.config.modifier === 'eclipse' && <p className="guide-alert">O Eclipse desta rodada bloqueia todos os poderes.</p>}
+        <p className="note">Mover cartas de um lado para o outro nunca rende pontos: cada carta revelada e cada coluna esvaziada pagam uma vez por rodada.</p>
       </section>
 
+      <h2 className="guide-title">Poderes</h2>
       <ul className="power-cards">
-        {powers.map((id) => {
-          const count = held.filter((p) => p === id).length
-          const { name, text, how, tip } = POWERS[id]
-          const [before, after] = DEMOS[id]
+        {CONSUMABLE_IDS.toSorted((a, b) => Number(hand.some((h) => h.id === b)) - Number(hand.some((h) => h.id === a))).map((id) => {
+          const mine = hand.filter((h) => h.id === id)
+          const demo = DEMOS[id]
+          const first = mine[0]
           return (
-            <li key={id} className="panel power-card" data-held={count > 0 || undefined}>
+            <li key={id} className="panel power-card" data-held={mine.length > 0 || undefined}>
               <header>
-                <span className="power-badge"><PowerIcon id={id} /></span>
-                <h3>{name}</h3>
-                {count > 0 && <em>{count > 1 ? `Na mão: ${count}` : 'Na mão'}</em>}
+                <span className="power-badge"><ConsumableIcon id={id} /></span>
+                <h3>{CONSUMABLES[id].name}</h3>
+                {mine.length > 0 && <em>{mine.length > 1 ? `Na mão: ${mine.length}` : 'Na mão'}</em>}
               </header>
-              <div className="demo" aria-hidden="true">
-                <span>{before}</span><PixelIcon name="arrow" /><span>{after}</span>
-              </div>
-              <p>{text}</p>
-              <dl>
-                <div><dt>Como usar</dt><dd>{how}</dd></div>
-                <div><dt>Boa hora</dt><dd>{tip}</dd></div>
-              </dl>
-              {count > 0 && onUse && (
-                <Button tone="reward" size="sm" silent disabled={!usable(id)} onClick={() => { onUse(id) }}>
-                  {usable(id) ? (POWERS[id].targeted ? 'Escolher coluna' : 'Usar agora') : 'Sem efeito agora'}
+              {demo && <div className="demo" aria-hidden="true"><span>{demo[0]}</span><PixelIcon name="arrow" /><span>{demo[1]}</span></div>}
+              <p>{CONSUMABLES[id].text}</p>
+              {first && onUse && (
+                <Button tone="reward" size="sm" silent disabled={!usable(first.key)} onClick={() => { onUse(first.key) }}>
+                  {usable(first.key) ? (CONSUMABLES[id].targeted ? 'Escolher coluna' : 'Usar agora') : 'Sem efeito agora'}
                 </Button>
               )}
             </li>
           )
         })}
       </ul>
+      <p className="note">Usar um poder é definitivo: desfazer a jogada não devolve o poder.</p>
 
       <section className="panel">
-        <h2>Talentos</h2>
-        <p className="note">Funcionam sozinhos e valem até o fim da corrida. Você os compra na loja entre as rodadas, até {PERK_SLOTS} de uma vez. Na conta da sequência, a ordem importa: some mult antes de multiplicar.</p>
+        <h2>Artefatos</h2>
+        <p className="note">Valem a corrida inteira. Cada arquétipo puxa para um jeito de jogar; a loja favorece o que combina com a sua fileira.</p>
+        {Object.entries(ARCHETYPES).map(([key, type]) => (
+          <div key={key} className="archetype">
+            <h3>{type.name}<small>{type.text}</small></h3>
+            <ul className="codex">
+              {type.ids.map((id) => (
+                <li key={id} data-held={owned.has(id) || undefined}>
+                  <ArtifactIcon id={id} /><b>{ARTIFACTS[id].name}{owned.has(id) && <em>Ativo</em>}<small className="rarity" data-rarity={ARTIFACTS[id].rarity}>{RARITY_NAME[ARTIFACTS[id].rarity]}</small></b><span>{ARTIFACTS[id].text}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
         <ul className="codex">
-          {perks.map((id) => (
-            <li key={id} data-held={owned.includes(id) || undefined}>
-              <PerkIcon id={id} /><b>{PERKS[id].name}{owned.includes(id) && <em>Ativo</em>}<small className="rarity" data-rarity={PERKS[id].rarity}>{RARITY_NAME[PERKS[id].rarity]}</small></b><span>{PERKS[id].text}</span>
+          {ARTIFACT_IDS.filter((id) => !Object.values(ARCHETYPES).some((t) => t.ids.includes(id))).map((id) => (
+            <li key={id} data-held={owned.has(id) || undefined}>
+              <ArtifactIcon id={id} /><b>{ARTIFACTS[id].name}{owned.has(id) && <em>Ativo</em>}<small className="rarity" data-rarity={ARTIFACTS[id].rarity}>{RARITY_NAME[ARTIFACTS[id].rarity]}</small></b><span>{ARTIFACTS[id].text}</span>
             </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="panel">
+        <h2>Chefes</h2>
+        <p className="note">A terceira rodada de cada ato é um chefe. Ele aparece desde o começo do ato.</p>
+        <ul className="codex">
+          {BOSS_IDS.map((id) => (
+            <li key={id} data-held={session?.config.boss === id || undefined}>
+              <PixelIcon name="skull" /><b>{BOSSES[id].name}<small className="rarity">{BOSSES[id].lesson}</small></b><span>{BOSSES[id].text}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="panel">
+        <h2>Cartas encantadas</h2>
+        <p className="note">Encantamentos ficam na carta pela corrida toda e entram na conta quando ela fecha uma sequência.</p>
+        <ul className="codex">
+          {ENCHANT_IDS.map((id) => (
+            <li key={id}><PixelIcon name={ENCHANTS[id].good ? 'rune' : 'skull'} /><b>{ENCHANTS[id].name}</b><span>{ENCHANTS[id].text}</span></li>
           ))}
         </ul>
       </section>

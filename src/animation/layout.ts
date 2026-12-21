@@ -36,11 +36,13 @@ export interface CardPlace {
 const RATIO = CARD_H / CARD_W
 const COMPACT_BELOW = 60
 
-export function computeLayout(width: number, height: number, dpr = 1): BoardLayout {
+/** `columns` e `slots` vêm da mesa: o Clássico usa 10 e 8; o Arcade tem mesas menores. */
+export function computeLayout(width: number, height: number, dpr = 1, columns = COLUMN_COUNT, slotCount = RUNS_TO_WIN): BoardLayout {
   const narrow = width < 640
   const pad = narrow ? 5 : width < 1000 ? 12 : 22
   const minGap = narrow ? 2 : clamp(width * 0.008, 5, 12)
-  const fitW = (width - pad * 2 - minGap * 9) / COLUMN_COUNT
+  // Mesas menores não ganham cartas gigantes: o tamanho é o de uma mesa de 8, no mínimo.
+  const fitW = (width - pad * 2 - minGap * (Math.max(columns, 8) - 1)) / Math.max(columns, 8)
   const fitH = (height * (height < 420 ? 0.36 : 0.29)) / RATIO
   const ideal = clamp(Math.min(fitW, fitH), 24, 153)
   // Se couber perto do ideal, usa múltiplo exato da arte para pixels perfeitos.
@@ -51,19 +53,20 @@ export function computeLayout(width: number, height: number, dpr = 1): BoardLayo
   const cardH = crisp ? (unit * CARD_H) / dpr : Math.round(cardW * RATIO)
   const compact = cardW < COMPACT_BELOW
 
-  const gap = Math.min((width - pad * 2 - cardW * COLUMN_COUNT) / 9, cardW * 0.34)
-  const left = (width - (cardW * COLUMN_COUNT + gap * 9)) / 2
-  const columnX = Array.from({ length: COLUMN_COUNT }, (_, i) => Math.round(left + i * (cardW + gap)))
+  const gaps = Math.max(1, columns - 1)
+  const gap = Math.min((width - pad * 2 - cardW * columns) / gaps, cardW * 0.34)
+  const left = (width - (cardW * columns + gap * gaps)) / 2
+  const columnX = Array.from({ length: columns }, (_, i) => Math.round(left + i * (cardW + gap)))
 
   const slotScale = compact ? 0.62 : height < 420 ? 0.36 : 0.46
   const slotW = cardW * slotScale
   const slotGap = compact ? 2 : 6
   const top = narrow ? 8 : 14
-  const slots = Array.from({ length: RUNS_TO_WIN }, (_, i) => ({ x: Math.round(left + i * (slotW + slotGap)), y: top }))
+  const slots = Array.from({ length: slotCount }, (_, i) => ({ x: Math.round(left + i * (slotW + slotGap)), y: top }))
 
   const stockScale = compact ? 0.8 : height < 420 ? 0.36 : 0.52
   const step = compact ? 3 : 5
-  const stockX = Math.round(left + cardW * COLUMN_COUNT + gap * 9 - cardW * stockScale - step * 4)
+  const stockX = Math.round(left + cardW * columns + gap * gaps - cardW * stockScale - step * 4)
 
   const columnY = Math.round(top + cardH * Math.max(slotScale, stockScale) + (narrow ? 12 : 20))
   return {
@@ -104,10 +107,11 @@ export function placeCards(table: TableState, layout: BoardLayout): Map<number, 
     }))
   })
   const { stock } = layout
+  const size = Math.max(1, table.columns.length)
   table.stock.forEach((card, i) => {
-    const pile = Math.floor(i / 10)
+    const pile = Math.floor(i / size)
     places.set(card.id, {
-      x: stock.x + pile * stock.step, y: stock.y, z: 10 + i, scale: stock.scale, zone: 'stock', column: -1, index: i, buried: i % 10 !== 0,
+      x: stock.x + pile * stock.step, y: stock.y, z: 10 + i, scale: stock.scale, zone: 'stock', column: -1, index: i, buried: i % size !== 0,
     })
   })
   table.completed.forEach((run, slot) => {

@@ -1,11 +1,12 @@
 import { isLocked } from '../animation/timeline.ts'
-import { COLUMN_COUNT, RANK_NAME, SUIT_NAME } from '../game/constants.ts'
+import { RANK_NAME, SUIT_NAME } from '../game/constants.ts'
 import { bestTarget, getHints, isStuck } from '../game/hints.ts'
 import { canPickUp, movableStart, validTargets } from '../game/rules.ts'
 import type { Card, RuleError } from '../game/types.ts'
-import { MODIFIERS, POWERS } from '../modes/arcade/catalog.ts'
-import { canUsePower, powerTargets } from '../modes/arcade/mode.ts'
-import type { PowerId } from '../modes/arcade/types.ts'
+import { BOSSES, CONSUMABLES } from '../modes/arcade/content.ts'
+import { canUse, coinsNow, tollFor, targetsFor } from '../modes/arcade/round.ts'
+import { heldNow } from '../modes/arcade/run.ts'
+import type { UseAction } from '../modes/arcade/types.ts'
 import { emit } from '../services/bus.ts'
 import { useBoard } from './boardStore.ts'
 import { useGame } from './gameStore.ts'
@@ -22,8 +23,11 @@ const MESSAGES: Record<RuleError, string> = {
   'stock-empty': 'Não há mais cartas para distribuir',
   'empty-column': 'Preencha todas as colunas antes de distribuir',
   finished: 'A partida terminou',
-  'not-available': 'Esse poder não faria efeito agora',
+  'not-available': 'Isso não está disponível agora',
 }
+
+/** Alvo especial da mira: a carta guardada pelo Armazenamento. */
+export const STASH = 'stash'
 
 export const cardName = (card: Card): string => `${RANK_NAME[card.rank]} de ${SUIT_NAME[card.suit]}`
 
@@ -34,10 +38,10 @@ function current() {
   return session?.status === 'playing' ? { session, table: snapshotOf(session).table } : null
 }
 
-/** "Salto" ativo: o próximo movimento ignora a regra de valor. */
+/** Teleporte ativo: o próximo movimento ignora a regra de valor. */
 export function isWild(): boolean {
   const { session } = useGame.getState()
-  return session?.kind === 'arcade' && arcadeSnapshotOf(session).arcade.wild
+  return session?.kind === 'arcade' && arcadeSnapshotOf(session).round.teleport
 }
 
 function refuse(error: RuleError, ids: readonly number[]): void {
@@ -71,6 +75,10 @@ export function tap(column: number, index: number | null): void {
   if (!now || isLocked()) return
   const { selection, targeting } = board()
 
+  if (targeting === STASH) {
+    unstash(column)
+    return
+  }
   if (targeting) {
     castPower(targeting, column)
     return
@@ -135,8 +143,9 @@ export function deal(): void {
   const now = current()
   if (!now || isLocked()) return
   const error = useGame.getState().dispatch({ t: 'deal' })
+  const size = now.table.columns.length
   if (error) refuse(error, [])
-  else ui().announce(`Dez cartas distribuídas. Restam ${(now.table.stock.length - 10) / 10} distribuições`)
+  else ui().announce(`${size} cartas distribuídas. Restam ${(now.table.stock.length - size) / size} distribuições`)
 }
 
 export function hint(): void {
@@ -150,7 +159,7 @@ export function hint(): void {
   useGame.getState().countHint()
   emit({ type: 'hint' })
   if (next.kind === 'none') ui().notify('Nenhuma jogada possível. Desfaça ou recomece', 'bad')
-  else if (next.kind === 'deal') ui().notify('Distribua mais 10 cartas', 'info')
+  else if (next.kind === 'deal') ui().notify(`Distribua mais ${now.table.columns.length} cartas`, 'info')
   else {
     const card = now.table.columns[next.move.from]?.[next.move.index]
     if (card) ui().notify(`${cardName(card)} para a coluna ${next.move.to + 1}`, 'info')
@@ -168,36 +177,64 @@ export function redoMove(): void {
   if (!isLocked() && useGame.getState().redo()) ui().announce('Movimento refeito')
 }
 
-export function castPower(power: PowerId, column?: number): void {
+/**
+ * Usa o poder de chave `key`. Os que miram colunas entram em modo de mira no
+ * primeiro toque; o segundo toque, numa coluna, aplica.
+ */
+export function castPower(key: string, column?: number): void {
   const { session } = useGame.getState()
-  if (session?.kind !== 'arcade' || session.status !== 'playing' || isLocked()) return
+  if (session?.kind !== 'arcade' || session.status !== 'playing' || session.run.phase !== 'round' || isLocked()) return
   const state = arcadeSnapshotOf(session)
-  if (session.config.modifier === 'eclipse') {
-    ui().notify(`${MODIFIERS.eclipse.name}: ${MODIFIERS.eclipse.text.toLowerCase()}`, 'bad')
+  const held = heldNow(state, session.spent).find((h) => h.key === key)
+  if (!held) return
+  const info = CONSUMABLES[held.id]
+  if (info.info && session.config.rules.includes('fog')) {
+    ui().notify(`${BOSSES.fog.name}: poderes de informação não funcionam nesta rodada`, 'bad')
     emit({ type: 'invalid' })
     return
   }
-  if (POWERS[power].targeted && column === undefined) {
-    if (board().targeting === power) {
+  const toll = tollFor(session.config, state.round, held.id)
+  if (toll > coinsNow(session.config, state.round)) {
+    ui().notify(`${BOSSES.tollkeeper.name}: faltam moedas para o pedágio de ${toll}`, 'bad')
+    emit({ type: 'invalid' })
+    return
+  }
+  if (info.targeted && column === undefined) {
+    if (board().targeting === key) {
       board().patch({ targeting: null })
       return
     }
-    if (powerTargets(session.config, state, power).length === 0) {
+    if (targetsFor(session.config, state, held).length === 0) {
       refuse('not-available', [])
       return
     }
-    board().patch({ targeting: power, selection: null, hint: null })
-    ui().notify(`${POWERS[power].name}: escolha uma coluna`, 'info')
+    board().patch({ targeting: key, selection: null, hint: null })
+    ui().notify(`${info.name}: escolha uma coluna`, 'info')
     emit({ type: 'select' })
     return
   }
-  const action = { t: 'power', power, ...(column === undefined ? {} : { column }) } as const
-  if (!canUsePower(session.config, state, action)) {
+  const action: UseAction = { t: 'use', key, ...(column === undefined ? {} : { column }) }
+  if (!canUse(session.config, state, action)) {
     refuse('not-available', [])
     return
   }
   useGame.getState().dispatch(action)
-  ui().notify(`${POWERS[power].name} em jogo`, 'reward')
+  ui().announce(`${info.name} usado`)
+}
+
+/** Toque na carta guardada: mira as colunas onde ela cabe. */
+export function pickStash(): void {
+  const { session } = useGame.getState()
+  if (session?.kind !== 'arcade' || session.status !== 'playing' || isLocked()) return
+  if (!arcadeSnapshotOf(session).round.stash) return
+  board().patch({ targeting: board().targeting === STASH ? null : STASH, selection: null, hint: null })
+  emit({ type: 'select' })
+}
+
+export function unstash(to: number): void {
+  board().patch({ targeting: null })
+  const error = useGame.getState().dispatch({ t: 'unstash', to })
+  if (error) refuse(error, [])
 }
 
 /** Cursor do teclado: ←→ trocam de coluna, ↑↓ andam nas cartas reveladas. */
@@ -206,7 +243,8 @@ export function moveFocus(dx: number, dy: number): void {
   if (!now) return
   const { focus, focusVisible } = board()
   const { columns } = now.table
-  const column = focusVisible ? (focus.column + dx + COLUMN_COUNT) % COLUMN_COUNT : focus.column
+  const count = columns.length
+  const column = focusVisible ? (focus.column + dx + count) % count : focus.column
   const cards = columns[column] ?? []
   const last = Math.max(0, cards.length - 1)
   const firstOpen = Math.max(0, cards.findIndex((c) => c.faceUp))

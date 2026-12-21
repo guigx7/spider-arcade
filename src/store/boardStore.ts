@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 import type { Hint } from '../game/hints.ts'
-import type { PowerId } from '../modes/arcade/types.ts'
 
 /** Estado efêmero da mesa: nada daqui é salvo nem entra no histórico. */
 export interface Spot { readonly column: number; readonly index: number }
@@ -14,7 +13,8 @@ interface BoardStore {
   /** Cursor do teclado; só aparece depois do primeiro uso das setas. */
   readonly focus: Spot
   readonly focusVisible: boolean
-  readonly targeting: PowerId | null
+  /** Poder (pela chave) ou carta guardada mirando uma coluna. */
+  readonly targeting: string | null
   readonly shake: { readonly ids: readonly number[]; readonly key: number } | null
   /** Espaços de sequência acesos: só acendem quando a última carta pousa. */
   readonly lit: number

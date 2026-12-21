@@ -1,7 +1,7 @@
 import type { History } from '../game/history.ts'
 import { present } from '../game/history.ts'
 import type { BaseSnapshot, CoreAction, PlayStatus } from '../game/types.ts'
-import type { ArcadeAction, ArcadeRoundConfig, ArcadeRun, ArcadeSnapshot } from '../modes/arcade/types.ts'
+import type { ArcadeRun, RoundAction, RoundConfig, RoundSnapshot } from '../modes/arcade/types.ts'
 import type { ClassicConfig } from '../modes/classic.ts'
 
 export type SessionKind = 'classic' | 'daily' | 'arcade'
@@ -31,11 +31,13 @@ export interface DailySession extends SessionMeta {
 export interface ArcadeSession extends SessionMeta {
   readonly kind: 'arcade'
   readonly run: ArcadeRun
-  readonly config: ArcadeRoundConfig
-  readonly history: History<ArcadeSnapshot, ArcadeAction>
+  readonly config: RoundConfig
+  readonly history: History<RoundSnapshot, RoundAction>
+  /** Poderes já usados: o custo é definitivo, desfazer não devolve. */
+  readonly spent: readonly string[]
 }
 
 export type Session = ClassicSession | DailySession | ArcadeSession
 
 export const snapshotOf = (session: Session): BaseSnapshot => present<BaseSnapshot, unknown>(session.history)
-export const arcadeSnapshotOf = (session: ArcadeSession): ArcadeSnapshot => present(session.history)
+export const arcadeSnapshotOf = (session: ArcadeSession): RoundSnapshot => present(session.history)

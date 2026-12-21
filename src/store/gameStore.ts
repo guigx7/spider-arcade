@@ -3,17 +3,24 @@ import { buildTimeline, currentPace, DUR, introTimeline, quickTimeline, setTimel
 import { canRedo, canUndo, createHistory, push, redo, undo } from '../game/history.ts'
 import { randomSeed } from '../game/rng.ts'
 import type { BaseSnapshot, CoreAction, CoreEvent, RuleError, SuitCount, TableState } from '../game/types.ts'
-import { arcadeMode, undoLimit } from '../modes/arcade/mode.ts'
-import { beginRound as beginRun, buy, canSkip, finishRound, leaveShop, reroll, roundConfig, sell, shift, skipRound as skipRun, startRun, tagFor } from '../modes/arcade/run.ts'
-import type { ArcadeAction, ArcadeDifficulty, ArcadeEvent, ArcadeRun } from '../modes/arcade/types.ts'
+import { DIFFICULTIES } from '../modes/arcade/balance.ts'
+import { isEligible, roundMode, roundStuck } from '../modes/arcade/round.ts'
+import {
+  buy, chooseReward, continueEndless, finishRound, heldNow, leaveShop, prepareRound, reroll, resolveEncounter, roundConfig, sell, shift,
+  startRun, stopRun, type Choice, type EncounterChoice, type Refusal, type RoundResult,
+} from '../modes/arcade/run.ts'
+import type { ArcadeDeckId, ArcadeRun, DifficultyId, RoundAction, RoundEvent } from '../modes/arcade/types.ts'
 import { classicMode, type ClassicConfig } from '../modes/classic.ts'
 import { dailyConfig, dateKey } from '../modes/daily.ts'
 import { emit } from '../services/bus.ts'
-import { clearSession, loadRun, loadSession, saveRun, saveSession } from '../services/sessionStorage.ts'
+import { clearSession, loadRun, loadSession, retireLegacyArcade, saveSession } from '../services/sessionStorage.ts'
 import { useBoard } from './boardStore.ts'
-import { tallyLength } from './tallyStore.ts'
+import { tallyEnd } from './tallyStore.ts'
+
+/** Quando a última jogada termina de animar, conta inclusa. */
+let busyUntil = 0
 import { BANNER_MS } from './bannerStore.ts'
-import { arcadeSnapshotOf, snapshotOf, type Session, type SessionKind } from './session.ts'
+import { arcadeSnapshotOf, snapshotOf, type ArcadeSession, type Session, type SessionKind } from './session.ts'
 import { dailyStreak, useStats, type GameResult, type Records } from './statsStore.ts'
 import { readMoments } from '../game/moments.ts'
 import { isStuck } from '../game/hints.ts'
@@ -22,12 +29,15 @@ import { useProgress, type Award } from './progressStore.ts'
 
 export type Outcome =
   | { readonly kind: 'solitaire'; readonly result: GameResult; readonly records: Records; readonly stars: readonly Star[]; readonly award: Award; readonly dailyStreak: number | null }
-  | { readonly kind: 'arcade'; readonly run: ArcadeRun; readonly roundScore: number; readonly best: boolean; readonly previousBest: number; readonly unlocked?: number | null; readonly stuck?: boolean }
+  /** Rodada do Arcade encerrada: o que vem a seguir sai da fase da corrida, na sessão. */
+  | { readonly kind: 'arcade'; readonly best: boolean; readonly previousBest: number; readonly stuck?: boolean }
   /** Partida clássica encerrada porque a mesa travou. */
   | { readonly kind: 'stuck'; readonly result: GameResult }
 
 interface GameStore {
   readonly session: Session | null
+  /** Briefing da rodada do Arcade aberto: a mesa espera. */
+  readonly briefing: boolean
   readonly elapsed: number
   readonly outcome: Outcome | null
   /** Quando a tela de resultado pode entrar, em ms após a última ação. */
@@ -35,21 +45,31 @@ interface GameStore {
 
   startClassic(suits: SuitCount, seed?: string): void
   startDaily(): void
-  startArcade(seed?: string, difficulty?: ArcadeDifficulty, stake?: number): void
-  /** Antes da rodada: jogar ou pular. */
+  startArcade(seed?: string, deck?: ArcadeDeckId, difficulty?: DifficultyId): void
+  /** Fecha o briefing da rodada e libera a mesa. */
   beginRound(): void
-  skipRound(): void
+  /** Meta batida: encerra a rodada como vitória e segue para a recompensa. */
+  advanceRound(): void
   /** Retoma o save do modo; false se não houver nada aproveitável. */
   resume(kind: SessionKind): boolean
   restart(): void
-  dispatch(action: ArcadeAction): RuleError | null
+  dispatch(action: RoundAction): RuleError | null
   undo(): boolean
   redo(): boolean
   countHint(): void
   tick(ms: number): void
   persist(): void
+  /** Escolha da recompensa (ou nenhuma, com null). */
+  reward(index: number | null, choice?: Choice): Refusal | null
   /** Ações da loja entre rodadas. */
-  shop(action: ShopAction): void
+  shop(action: ShopAction): Refusal | null
+  /** Aceita ou recusa o evento. */
+  encounter(accept: boolean, choice?: EncounterChoice): Refusal | null
+  /** Depois do chefe final: segue no infinito. */
+  endless(): void
+  /** Desiste no meio da rodada: perde e vai ao resumo da corrida. */
+  giveUpRound(): void
+  /** Encerra a corrida (entre rodadas ou desistindo da rodada) e registra, sem resumo. */
   giveUpRun(): void
   /** Encerra a partida de mesa travada: no Clássico conta derrota; no Arcade, perde a rodada. */
   endStuck(): void
@@ -57,9 +77,9 @@ interface GameStore {
 }
 
 export type ShopAction =
-  | { readonly t: 'buy'; readonly index: number }
-  | { readonly t: 'sell'; readonly index: number }
-  | { readonly t: 'shift'; readonly index: number; readonly by: -1 | 1 }
+  | { readonly t: 'buy'; readonly index: number; readonly replace?: number }
+  | { readonly t: 'sell'; readonly uid: number }
+  | { readonly t: 'shift'; readonly uid: number; readonly by: -1 | 1 }
   | { readonly t: 'reroll' }
   | { readonly t: 'leave' }
 
@@ -72,9 +92,21 @@ function resultOf(session: Session, elapsed: number, won: boolean): GameResult {
 
 export const started = (session: Session): boolean => session.history.actions.length > 0
 
+/** Desfazeres por rodada no Arcade, pela dificuldade. */
+export const undoLimit = (session: ArcadeSession): number => DIFFICULTIES[session.run.difficulty].undos
+
 /** Ainda dá para desfazer: há jogada para voltar e, no Arcade, sobra desfazer. */
 export const undoLeft = (session: Session): boolean =>
-  canUndo<unknown, unknown>(session.history) && (session.kind !== 'arcade' || session.undos < undoLimit(session.run, session.config.boss))
+  canUndo<unknown, unknown>(session.history) && (session.kind !== 'arcade' || session.undos < undoLimit(session))
+
+/** Mesa do Arcade sem saída: nem jogada, nem carta guardada, nem poder que ajude. */
+export const arcadeStuck = (session: ArcadeSession): boolean => {
+  const state = arcadeSnapshotOf(session)
+  return roundStuck(session.config, state, heldNow(state, session.spent))
+}
+
+// Corrida do Arcade antigo: sai do save e conta como jogada, sem apagar estatística nenhuma.
+if (retireLegacyArcade()) useStats.getState().recordLegacyArcade()
 
 /** Uma partida clássica trocada por outra conta como derrota, se chegou a ser jogada. */
 function closeAbandonedClassic(): void {
@@ -85,8 +117,12 @@ function closeAbandonedClassic(): void {
 }
 
 /** Momentos, ritmo e fantasma do Clássico: só efeitos, nada disso entra no save. */
-function readPlay(session: Session, before: TableState, after: TableState, events: readonly ArcadeEvent[], timeline: Timeline, elapsed: number): void {
-  const reading = readMoments(before, after, events.filter((e): e is CoreEvent => e.type !== 'combo' && e.type !== 'tally' && e.type !== 'power' && e.type !== 'reward' && e.type !== 'objective'), session.config.suits)
+const CORE = new Set(['move', 'flip', 'deal', 'complete', 'score', 'win'])
+const coreOnly = (events: readonly RoundEvent[]): CoreEvent[] => events.filter((e): e is CoreEvent => CORE.has(e.type))
+
+function readPlay(session: Session, before: TableState, after: TableState, events: readonly RoundEvent[], timeline: Timeline, elapsed: number): void {
+  if (session.kind === 'arcade') return
+  const reading = readMoments(before, after, coreOnly(events), session.config.suits)
   const board = useBoard.getState()
   const was = board.rhythm
   const rhythm = reading.good ? was + 1 : reading.broke ? 0 : was
@@ -121,39 +157,54 @@ export const useGame = create<GameStore>()((set, get) => {
     emit({ type: 'timeline', timeline, cause: 'intro' })
   }
   const solitaire = (config: ClassicConfig) => createHistory<BaseSnapshot, CoreAction>(classicMode.init(config))
-  const openRound = (run: ArcadeRun) => {
+  const openRound = (input: ArcadeRun) => {
+    const run = prepareRound(input)
     const config = roundConfig(run)
-    open({ ...newMeta(), kind: 'arcade', run, config, history: createHistory(arcadeMode.init(config)) }, 0, true)
+    open({ ...newMeta(), kind: 'arcade', run, config, history: createHistory(roundMode.init(config)), spent: [] }, 0, true)
+    set({ briefing: true })
   }
 
   /** Aplica a ação no modo certo, sem misturar os tipos de cada um. */
-  const advance = (session: Session, action: ArcadeAction):
-    { session: Session; events: readonly ArcadeEvent[] } | { error: RuleError } => {
+  const advance = (session: Session, action: RoundAction):
+    { session: Session; events: readonly RoundEvent[] } | { error: RuleError } => {
     if (session.kind === 'arcade') {
-      const r = arcadeMode.apply(session.config, arcadeSnapshotOf(session), action)
+      if (action.t === 'use' && session.spent.includes(action.key)) return { error: 'not-available' }
+      const r = roundMode.apply(session.config, arcadeSnapshotOf(session), action)
       if (!r.ok) return { error: r.error }
-      const status = arcadeMode.status(session.config, r.state)
-      return { session: { ...session, history: push(session.history, action, r.state), status }, events: r.events }
+      const status = roundMode.status(session.config, r.state)
+      const used = action.t === 'use' ? [...session.spent, action.key] : session.spent
+      return { session: { ...session, history: push(session.history, action, r.state), status, spent: used }, events: r.events }
     }
-    if (action.t === 'power') return { error: 'not-available' }
+    if (action.t === 'use' || action.t === 'unstash') return { error: 'not-available' }
     const r = classicMode.apply(session.config, snapshotOf(session), action)
     if (!r.ok) return { error: r.error }
     const status = classicMode.status(session.config, r.state)
     return { session: { ...session, history: push(session.history, action, r.state), status }, events: r.events }
   }
 
-  const conclude = (session: Session, elapsed: number): Outcome => {
-    const stats = useStats.getState()
-    if (session.kind === 'arcade') {
-      const won = session.status === 'won'
-      const final = arcadeSnapshotOf(session)
-      const run = finishRound(session.run, session.config, final, won)
-      if (run.phase === 'shop') saveRun(run)
-      else clearSession('arcade')
-      const tally = run.phase === 'shop' ? { best: false, previousBest: stats.arcadeBy[run.difficulty].bestScore } : stats.recordArcade(run)
-      if (won) useProgress.getState().award(XP_ARCADE_ROUND)
-      return { kind: 'arcade', run, roundScore: final.score, ...tally }
+  /** Grava a corrida depois de uma mudança de fase; no resumo, registra e limpa o save. */
+  const settleRun = (session: ArcadeSession): { best: boolean; previousBest: number } => {
+    if (session.run.phase === 'summary') {
+      clearSession('arcade')
+      return useStats.getState().recordArcade(session.run)
     }
+    saveSession(session, 0)
+    return { best: false, previousBest: 0 }
+  }
+
+  /** Fecha a rodada do Arcade, ganha ou perdida. */
+  const closeRound = (session: ArcadeSession, result: Omit<RoundResult, 'spent' | 'playMs'>, elapsed: number): { session: ArcadeSession; outcome: Outcome } => {
+    const final = arcadeSnapshotOf(session)
+    const run = finishRound(session.run, session.config, final, { ...result, spent: session.spent, playMs: Math.round(elapsed) })
+    const closed: ArcadeSession = { ...session, run, status: result.won ? 'won' : 'lost' }
+    if (result.won) useProgress.getState().award(XP_ARCADE_ROUND)
+    return { session: closed, outcome: { kind: 'arcade', ...settleRun(closed) } }
+  }
+
+  const conclude = (session: Session, elapsed: number): { session: Session; outcome: Outcome } => {
+    const stats = useStats.getState()
+    // Mesa limpa no Arcade: vence com a meta batida, perde sem ela.
+    if (session.kind === 'arcade') return closeRound(session, { won: session.status === 'won', reason: 'stuck' }, elapsed)
     const result = resultOf(session, elapsed, true)
     const records = session.kind === 'daily'
       ? stats.recordDaily(session.date, session.config.suits, result)
@@ -167,13 +218,29 @@ export const useGame = create<GameStore>()((set, get) => {
       suits, time: result.time, moves: result.moves, hints: session.hints, undos: session.undos, stars: earned,
       record: records.score && records.previousBest !== null, dailyStreak: streak,
     }))
-    return { kind: 'solitaire', result, records, stars, award, dailyStreak: streak }
+    return { session, outcome: { kind: 'solitaire', result, records, stars, award, dailyStreak: streak } }
+  }
+
+  /** Um passo da corrida entre rodadas; abre a próxima rodada quando chega a vez dela. */
+  const runStep = (step: (run: ArcadeRun) => ArcadeRun | Refusal): Refusal | null => {
+    const { session, outcome } = get()
+    if (session?.kind !== 'arcade' || session.run.phase === 'round') return 'phase'
+    const run = step(session.run)
+    if (typeof run === 'string') return run
+    if (run.phase === 'round') {
+      openRound(run)
+      return null
+    }
+    const next: ArcadeSession = { ...session, run }
+    const record = settleRun(next)
+    set({ session: next, outcome: run.phase === 'summary' ? { kind: 'arcade', ...record } : outcome })
+    return null
   }
 
   const travel = (cause: 'undo' | 'redo'): boolean => {
     const { session, elapsed } = get()
     if (!session || session.status !== 'playing') return false
-    if (cause === 'undo' && session.kind === 'arcade' && session.undos >= undoLimit(session.run, session.config.boss)) return false
+    if (cause === 'undo' && session.kind === 'arcade' && session.undos >= undoLimit(session)) return false
     const can = cause === 'undo' ? canUndo<unknown, unknown>(session.history) : canRedo<unknown, unknown>(session.history)
     if (!can) return false
     const step = cause === 'undo' ? undo : redo
@@ -193,6 +260,7 @@ export const useGame = create<GameStore>()((set, get) => {
 
   return {
     session: null,
+    briefing: false,
     elapsed: 0,
     outcome: null,
     outcomeDelay: 0,
@@ -207,20 +275,16 @@ export const useGame = create<GameStore>()((set, get) => {
       const config = dailyConfig(date)
       open({ ...newMeta(), kind: 'daily', date, config, history: solitaire(config) }, 0, true)
     },
-    startArcade(seed = randomSeed(), difficulty = 'normal', stake = 0) { openRound(startRun(seed, difficulty, stake)) },
-    beginRound() {
+    startArcade(seed = randomSeed(), deck = 'classic', difficulty = 1) { openRound(startRun(seed, deck, difficulty, randomSeed(10))) },
+    beginRound() { set({ briefing: false }) },
+    advanceRound() {
       const { session, elapsed } = get()
-      if (session?.kind !== 'arcade' || session.run.phase !== 'choose') return
-      const next: Session = { ...session, run: beginRun(session.run) }
-      set({ session: next })
-      saveSession(next, elapsed)
-    },
-    skipRound() {
-      const { session } = get()
-      if (session?.kind !== 'arcade' || !canSkip(session.run)) return
-      const run = skipRun(session.run)
-      emit({ type: 'skip', tag: tagFor(session.run) })
-      openRound(run)
+      if (session?.kind !== 'arcade' || session.status !== 'playing' || session.run.phase !== 'round') return
+      if (!isEligible(session.config, arcadeSnapshotOf(session))) return
+      const closed = closeRound(session, { won: true }, elapsed)
+      useBoard.getState().patch({ selection: null, hint: null, targeting: null })
+      // Avançar no meio da conta: o painel espera a conta e as cartas assentarem.
+      set({ session: closed.session, outcome: closed.outcome, outcomeDelay: Math.max(0, busyUntil - Date.now()) })
     },
 
     resume(kind) {
@@ -230,15 +294,15 @@ export const useGame = create<GameStore>()((set, get) => {
         return true
       }
       const run = kind === 'arcade' ? loadRun() : null
-      if (run?.phase !== 'shop') return false
-      // Parou na loja: mostra a mesa da rodada atrás do painel.
+      if (!run || run.phase === 'round' || run.phase === 'summary') return false
+      // Parou entre rodadas: mostra a mesa da rodada atrás do painel.
       const config = roundConfig(run)
       const session: Session = {
-        ...newMeta(), kind: 'arcade', run, config, status: 'won', history: createHistory(arcadeMode.init(config)),
+        ...newMeta(), kind: 'arcade', run, config, status: 'won', history: createHistory(roundMode.init(config)), spent: [],
       }
       setTimeline(introTimeline(snapshotOf(session).table, false, currentPace()))
       useBoard.getState().reset()
-      set({ session, elapsed: 0, outcomeDelay: 0, outcome: { kind: 'arcade', run, roundScore: 0, best: false, previousBest: 0 } })
+      set({ session, elapsed: 0, outcomeDelay: 0, briefing: false, outcome: { kind: 'arcade', best: false, previousBest: 0 } })
       return true
     },
 
@@ -247,7 +311,7 @@ export const useGame = create<GameStore>()((set, get) => {
       if (!session) return
       if (session.kind === 'arcade') {
         // Reiniciar a rodada seria desfazer infinito: no Arcade, recomeça a corrida.
-        openRound(startRun(randomSeed(), session.run.difficulty, session.run.stake))
+        openRound(startRun(randomSeed(), session.run.deck, session.run.difficulty, randomSeed(10)))
         return
       }
       open({ ...session, ...newMeta(), history: solitaire(session.config) }, 0, true)
@@ -256,7 +320,7 @@ export const useGame = create<GameStore>()((set, get) => {
     dispatch(action) {
       const { session, elapsed } = get()
       if (!session || session.status !== 'playing') return 'finished'
-      if (session.kind === 'arcade' && session.run.phase === 'choose') return 'finished'
+      if (session.kind === 'arcade' && (session.run.phase !== 'round' || get().briefing)) return 'finished'
       const before = snapshotOf(session).table
       const advanced = advance(session, action)
       if ('error' in advanced) return advanced.error
@@ -267,20 +331,21 @@ export const useGame = create<GameStore>()((set, get) => {
       const step = { ...advanced, session: { ...advanced.session, splits } as Session }
       const timeline = buildTimeline(before, step.events, currentPace())
       setTimeline(timeline)
+      busyUntil = Date.now() + (currentPace().scale > 0 ? Math.max(timeline.end, tallyEnd(timeline.fx)) : 0)
       useBoard.getState().patch({ selection: null, hint: null, hintStep: 0, dropColumn: null, dragging: false, targeting: null })
       const over = step.session.status !== 'playing'
       if (over) {
         // Se a última jogada fechou uma sequência, a loja espera a conta terminar.
-        const tally = timeline.fx.findLast((cue) => cue.event.type === 'tally')
-        const counting = tally?.event.type === 'tally' && currentPace().scale > 0 ? tally.at + tallyLength(tally.event.steps.length) + 250 : 0
+        const counting = currentPace().scale > 0 ? tallyEnd(timeline.fx) + 250 : 0
         // E a faixa de vitória ou derrota passa antes do resultado.
         const banner = currentPace().scale > 0 ? BANNER_MS - 250 : 0
-        set({ session: step.session, outcome: conclude(step.session, elapsed), outcomeDelay: Math.max(timeline.end + 900 * currentPace().scale + 200, counting) + banner })
+        set({ ...conclude(step.session, elapsed), outcomeDelay: Math.max(timeline.end + 900 * currentPace().scale + 200, counting) + banner })
       } else {
         set({ session: step.session })
         saveSession(step.session, elapsed)
         // Mesa travada e sem desfazer: a partida acaba de vez, depois que as cartas assentam.
-        if (isStuck(after) && !undoLeft(step.session)) {
+        const stuck = step.session.kind === 'arcade' ? arcadeStuck(step.session) : isStuck(after)
+        if (stuck && !undoLeft(step.session)) {
           const id = step.session.id
           setTimeout(() => { if (get().session?.id === id) get().endStuck() }, timeline.end + 500)
         }
@@ -307,27 +372,42 @@ export const useGame = create<GameStore>()((set, get) => {
       if (session?.status === 'playing') saveSession(session, elapsed)
     },
 
+    reward(index, choice) {
+      return runStep((run) => chooseReward(run, index, choice))
+    },
     shop(action) {
-      const { session, outcome } = get()
-      if (session?.kind !== 'arcade' || outcome?.kind !== 'arcade' || outcome.run.phase !== 'shop') return
-      const was = outcome.run
-      const run = action.t === 'buy' ? buy(was, action.index)
-        : action.t === 'sell' ? sell(was, action.index)
-          : action.t === 'shift' ? shift(was, action.index, action.by)
-            : action.t === 'reroll' ? reroll(was) : leaveShop(was)
-      if (run === was) return
-      if (run.phase === 'choose') openRound(run)
-      else {
-        saveRun(run)
-        set({ outcome: { ...outcome, run } })
-      }
+      return runStep((run) => {
+        switch (action.t) {
+          case 'buy': return buy(run, action.index, action.replace)
+          case 'sell': return sell(run, action.uid)
+          case 'shift': return shift(run, action.uid, action.by)
+          case 'reroll': return reroll(run)
+          case 'leave': return leaveShop(run)
+        }
+      })
+    },
+    encounter(accept, choice) {
+      return runStep((run) => resolveEncounter(run, accept, choice))
+    },
+    endless() {
+      runStep((run) => continueEndless(run))
+    },
+    giveUpRound() {
+      const { session, elapsed } = get()
+      if (session?.kind !== 'arcade' || session.status !== 'playing' || session.run.phase !== 'round') return
+      const closed = closeRound(session, { won: false, reason: 'gave-up' }, elapsed)
+      useBoard.getState().patch({ selection: null, hint: null, targeting: null })
+      set({ session: closed.session, outcome: closed.outcome, outcomeDelay: 0 })
     },
     giveUpRun() {
       const { session } = get()
-      const run = session?.kind === 'arcade'
-        ? finishRound(session.run, session.config, arcadeSnapshotOf(session), false)
-        : loadRun()
-      if (run) useStats.getState().recordArcade({ ...run, phase: 'lost' })
+      if (session?.kind === 'arcade') {
+        if (session.run.phase === 'round' && session.status === 'playing') closeRound(session, { won: false, reason: 'gave-up' }, get().elapsed)
+        else if (session.run.phase !== 'summary') useStats.getState().recordArcade(stopRun(session.run))
+      } else {
+        const run = loadRun()
+        if (run && run.phase !== 'summary') useStats.getState().recordArcade(stopRun(run))
+      }
       clearSession('arcade')
       set({ session: null, outcome: null })
     },
@@ -337,8 +417,8 @@ export const useGame = create<GameStore>()((set, get) => {
       const ended = { ...session, status: 'lost' } as Session
       const delay = currentPace().scale > 0 ? BANNER_MS - 250 : 0
       if (session.kind === 'arcade') {
-        const outcome = conclude(ended, elapsed)
-        set({ session: ended, outcome: outcome.kind === 'arcade' ? { ...outcome, stuck: true } : outcome, outcomeDelay: delay })
+        const closed = closeRound(session, { won: false, reason: 'stuck' }, elapsed)
+        set({ session: closed.session, outcome: { ...closed.outcome, stuck: true } as Outcome, outcomeDelay: delay })
       } else {
         const result = resultOf(session, elapsed, false)
         if (session.kind === 'daily') useStats.getState().recordDaily(session.date, session.config.suits, result)

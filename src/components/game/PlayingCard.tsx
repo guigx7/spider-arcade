@@ -32,6 +32,10 @@ export interface PlayingCardProps {
   readonly layout: BoardLayout
   readonly theme: ThemeId
   readonly deck: DeckId
+  /** Arcade: carta oculta já vista (Visão, Mapa), com o rótulo do que ela é. */
+  readonly peek?: string | undefined
+  /** Arcade: encantamento ou maldição da carta. */
+  readonly enchant?: string | undefined
 }
 
 type Bezier = [number, number, number, number]
@@ -216,11 +220,14 @@ export const PlayingCard = memo(function PlayingCard(p: PlayingCardProps) {
       data-buried={p.buried || undefined}
       data-shaking={p.shake > 0 || undefined}
       data-crisp={layout.crisp || undefined}
+      data-enchant={p.enchant}
     >
       <motion.div className="card-body" style={{ transform }}>
         <img src={shownUp ? faceUrl(p.suit, p.rank, layout.compact, p.deck) : backUrl(p.theme, p.deck)} alt="" draggable={false} decoding="sync" />
         {p.mark === 'selected' && <span className="card-holo" />}
         {glint && <span className="card-glint" onAnimationEnd={() => { setGlint(false) }} />}
+        {!shownUp && p.peek && <span className="card-peek">{p.peek}</span>}
+        {p.enchant && <span className="card-enchant" aria-hidden="true" />}
       </motion.div>
     </motion.div>
   )

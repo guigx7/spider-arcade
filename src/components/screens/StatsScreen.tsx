@@ -1,5 +1,5 @@
 import type { SuitCount } from '../../game/types'
-import { DIFFICULTIES, DIFFICULTY_IDS } from '../../modes/arcade/catalog'
+import { DECK_IDS, DECKS, DIFFICULTIES, DIFFICULTY_IDS } from '../../modes/arcade/balance'
 import { dateKey } from '../../modes/daily'
 import { dailyStreak, useStats, type DifficultyStats } from '../../store/statsStore'
 import { useUi } from '../../store/uiStore'
@@ -23,7 +23,7 @@ const ROWS: readonly [string, (s: DifficultyStats) => string][] = [
 ]
 
 export function StatsScreen() {
-  const { classic, daily, arcade, arcadeBy, clear } = useStats()
+  const { classic, daily, arcade, arcadeBy, arcadeLog, clear } = useStats()
   const { ask, notify } = useUi.getState()
   const days = Object.values(daily)
   return (
@@ -56,13 +56,29 @@ export function StatsScreen() {
           <dl className="stat-list">
             <div><dt>Melhor corrida</dt><dd>{formatNumber(arcade.bestScore)}</dd></div>
             <div><dt>Rodada mais alta</dt><dd>{arcade.bestRound}</dd></div>
-            <div><dt>Maior combo</dt><dd>{arcade.bestCombo}</dd></div>
+            <div><dt>Melhor sequência</dt><dd>{formatNumber(arcade.bestSequence)}</dd></div>
+            <div><dt>Maior cascata</dt><dd>{arcade.bestCascade}</dd></div>
+            <div><dt>Infinito mais longe</dt><dd>{arcade.bestEndless > 0 ? `+${arcade.bestEndless}` : '—'}</dd></div>
             <div><dt>Corridas</dt><dd>{formatNumber(arcade.played)}</dd></div>
             <div><dt>Corridas vencidas</dt><dd>{formatNumber(arcade.cleared)}</dd></div>
-            {DIFFICULTY_IDS.map((d) => (
-              <div key={d}><dt>Melhor no {DIFFICULTIES[d].name}</dt><dd>{arcadeBy[d].played > 0 ? `${formatNumber(arcadeBy[d].bestScore)}, ${arcadeBy[d].cleared} ${arcadeBy[d].cleared === 1 ? 'vitória' : 'vitórias'}` : '—'}</dd></div>
+            {DECK_IDS.flatMap((deck) => DIFFICULTY_IDS.map((d) => ({ deck, d, s: arcadeBy[`${deck}:${d}`] }))).filter((x) => x.s && x.s.played > 0).map(({ deck, d, s }) => (
+              <div key={`${deck}:${d}`}><dt>{DECKS[deck].name}, {DIFFICULTIES[d].name}</dt><dd>{formatNumber(s?.bestScore ?? 0)}, {s?.cleared ?? 0} {s?.cleared === 1 ? 'vitória' : 'vitórias'}</dd></div>
             ))}
           </dl>
+          {arcadeLog.length > 0 && (
+            <>
+              <h3>Últimas corridas</h3>
+              <ol className="run-log">
+                {arcadeLog.slice(0, 8).map((r) => (
+                  <li key={`${r.seed}-${r.at}`} data-won={r.won || undefined}>
+                    <b>{formatNumber(r.score)}</b>
+                    <span>{DECKS[r.deck].name}, {DIFFICULTIES[r.difficulty].name}, rodada {r.round}{r.won ? ', venceu' : ''}</span>
+                    <code>{r.seed}</code>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
         </section>
       </div>
       <Button

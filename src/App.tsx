@@ -35,7 +35,7 @@ function ScreenSwitch({ screen }: { screen: Screen }) {
     case 'game': return <GameScreen />
     case 'stats': return <StatsScreen />
     case 'settings': return <ScreenFrame title="Configurações"><SettingsPanel /></ScreenFrame>
-    case 'powers': return <ScreenFrame title="Poderes" back="arcade"><PowersPanel /></ScreenFrame>
+    case 'powers': return <ScreenFrame title="Guia do Arcade" back="arcade"><PowersPanel /></ScreenFrame>
     case 'help': return <ScreenFrame title="Como jogar"><HelpPanel onPowers={() => { useUi.getState().navigate('powers') }} /></ScreenFrame>
   }
 }
