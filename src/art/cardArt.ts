@@ -14,17 +14,18 @@ import { RELOGIO } from './relogio.ts'
 import { NATAL } from './natal.ts'
 import { MONOCROMO } from './monocromo.ts'
 import { DOURADO } from './dourado.ts'
+import { REAL } from './real.ts'
 export type { BackColors } from './deckArt.ts'
 
 export const CARD_W = 51
 export const CARD_H = 71
 const CORNERS = [3, 2, 1]
 
-export type DeckId = 'claro' | 'escuro' | 'neon' | 'gatos' | 'abissal' | 'celeste' | 'floresta' | 'relogio' | 'natal' | 'monocromo' | 'dourado'
+export type DeckId = 'claro' | 'escuro' | 'neon' | 'gatos' | 'abissal' | 'celeste' | 'floresta' | 'relogio' | 'natal' | 'monocromo' | 'dourado' | 'real'
 
 /** Baralhos temáticos, cada um num módulo próprio. */
 export const DECK_ART: Partial<Record<DeckId, DeckArt>> = {
-  abissal: ABISSAL, celeste: CELESTE, floresta: FLORESTA, relogio: RELOGIO, natal: NATAL, monocromo: MONOCROMO, dourado: DOURADO,
+  abissal: ABISSAL, celeste: CELESTE, floresta: FLORESTA, relogio: RELOGIO, natal: NATAL, monocromo: MONOCROMO, dourado: DOURADO, real: REAL,
 }
 
 /**
@@ -70,7 +71,7 @@ export const DECKS: Record<DeckId, DeckSkin> = {
     },
   },
   abissal: ABISSAL.skin, celeste: CELESTE.skin, floresta: FLORESTA.skin, relogio: RELOGIO.skin,
-  natal: NATAL.skin, monocromo: MONOCROMO.skin, dourado: DOURADO.skin,
+  natal: NATAL.skin, monocromo: MONOCROMO.skin, dourado: DOURADO.skin, real: REAL.skin,
 }
 
 
@@ -120,6 +121,11 @@ export function drawArtFace(art: DeckArt, suit: Suit, rank: Rank, compact: boole
   for (const flip of [false, true]) {
     g.stamp(glyph, 4, 4, { '#': ink.body }, flip)
     g.stamp(PIPS[suit], pipX, 5, { '#': ink.body }, flip)
+  }
+  if (rank >= 11 && art.courtBox) {
+    const { w, h, y } = art.courtBox
+    art.court(g, suit, rank, Math.floor((CARD_W - w) / 2), y, w, h)
+    return g
   }
   if (rank >= 11) {
     const x = (CARD_W - COURT_W) / 2, y = (CARD_H - COURT_H) / 2

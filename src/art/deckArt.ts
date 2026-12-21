@@ -30,6 +30,11 @@ export interface DeckArt {
   readonly pip: (g: PixelGrid, suit: Suit, x: number, y: number, ink: Ink) => void
   /** Figura (11 valete, 12 dama, 13 rei) dentro da moldura w×h em (x, y). */
   readonly court: (g: PixelGrid, suit: Suit, rank: Rank, x: number, y: number, w: number, h: number) => void
+  /**
+   * Retrato maior que o padrão, para figuras mais detalhadas: largura, altura e
+   * topo dentro da carta. Com ele, o próprio `court` desenha a moldura.
+   */
+  readonly courtBox?: { readonly w: number; readonly h: number; readonly y: number }
   /** Enfeite atrás do naipe do Ás. */
   readonly ace?: (g: PixelGrid, suit: Suit, ink: Ink) => void
   /** Verso; colors vem do tema da mesa. base() cria a carta vazia com cantos arredondados. */

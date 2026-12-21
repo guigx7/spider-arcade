@@ -53,5 +53,5 @@ function deckStrip(deck: DeckId, theme: ThemeId): PixelGrid {
   })
   return g
 }
-const THEME_OF: Record<DeckId, ThemeId> = { claro: 'petroleo', escuro: 'rubi', neon: 'ametista', gatos: 'petroleo', abissal: 'petroleo', celeste: 'arcano', floresta: 'fosforo', relogio: 'rubi', natal: 'rubi', monocromo: 'petroleo', dourado: 'arcano' }
+const THEME_OF: Record<DeckId, ThemeId> = { claro: 'petroleo', escuro: 'rubi', neon: 'ametista', gatos: 'petroleo', abissal: 'petroleo', celeste: 'arcano', floresta: 'fosforo', relogio: 'rubi', natal: 'rubi', monocromo: 'petroleo', dourado: 'arcano', real: 'ametista' }
 for (const deck of Object.keys(DECKS) as DeckId[]) out(`baralho-${deck}.png`, encodePng(deckStrip(deck, THEME_OF[deck]), 3))
