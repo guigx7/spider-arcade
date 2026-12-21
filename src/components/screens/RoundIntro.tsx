@@ -7,6 +7,7 @@ import { formatNumber } from '../../utils/format'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
 import { PixelIcon } from '../ui/PixelIcon'
+import { BossPortrait } from '../game/BossPortrait'
 
 /** Antes de cada rodada: meta, mínimo de sequências, objetivo e o chefe do ato. */
 export function RoundIntro({ session, onQuit }: { session: ArcadeSession; onQuit: () => void }) {
@@ -20,6 +21,7 @@ export function RoundIntro({ session, onQuit }: { session: ArcadeSession; onQuit
   const endless = run.round > MAIN_ROUNDS
   return (
     <Dialog title={boss ? boss.name : `Rodada ${run.round}`} tone={boss ? 'danger' : 'plain'} className="round-intro" wide>
+      <div className="round-head">
       <p className="round-kicker">
         {endless ? `Infinito, rodada ${run.round - MAIN_ROUNDS}` : `Ato ${config.act}, rodada ${run.round} de ${MAIN_ROUNDS}${boss ? ', chefe do ato' : ''}`}
         {' '}no {DECKS[run.deck].name}, {DIFFICULTIES[run.difficulty].name}
@@ -30,6 +32,10 @@ export function RoundIntro({ session, onQuit }: { session: ArcadeSession; onQuit
         <div><dt>Mesa</dt><dd>{config.columns} colunas</dd></div>
         <div><dt>Distribuições</dt><dd>{config.deals}</dd></div>
       </dl>
+      {config.boss && (
+        <div className="round-boss"><i className="thread" /><BossPortrait boss={config.boss} scale={2} /></div>
+      )}
+      </div>
       <div className="round-rules">
         {boss && config.rules.map((rule) => (
           <p key={rule} className="rule-card" data-tone="boss"><PixelIcon name="skull" /><b>{BOSSES[rule].name}</b><span>{BOSSES[rule].text}</span></p>

@@ -401,6 +401,18 @@ kbd { font-family: var(--ui); font-weight: 700; font-size: 0.9rem; padding: 0.15
   & > h2 { font-size: 2.6rem; }
   &[data-tone='danger'] > h2 { text-shadow: 0 4px 0 var(--danger-deep); }
 }
+.round-head { display: grid; grid-template-columns: 1fr; }
+.round-intro:has(.round-boss) .round-head { grid-template-columns: 1fr auto; column-gap: 1.2rem;
+  & .round-kicker { grid-column: 1; } & .round-facts { grid-column: 1; grid-template-columns: repeat(2, 1fr); align-self: end; }
+}
+.round-boss { position: relative; grid-column: 2; grid-row: 1 / span 2; align-self: end; display: grid; place-items: end center; width: 264px; height: 264px; margin: -4.4rem 0 1rem; overflow: hidden;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--danger) 22%, transparent), transparent);
+  & .thread { position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 30px; background: #dccaa4; }
+  & .boss-hd { animation: boss-hd-idle 1s steps(8) infinite, boss-intro-drop 1100ms cubic-bezier(0.25, 0.7, 0.3, 1) both; }
+}
+@keyframes boss-intro-drop { from { translate: 0 -100%; } 70% { translate: 0 4%; } to { translate: 0 0; } }
+@media (max-width: 640px), (max-height: 700px) { .round-boss { width: 132px; height: 132px; margin-top: -3rem; & .boss-hd { --hd: 132px !important; } & .thread { height: 15px; } } }
+@media (max-width: 420px) { .round-intro:has(.round-boss) .round-head { grid-template-columns: 1fr; } .round-boss { grid-column: 1; grid-row: auto; justify-self: center; margin-top: 0; } }
 .round-kicker { margin: -0.4rem 0 1rem; color: var(--muted); font-weight: 600; }
 .round-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin: 0 0 1rem;
   & div { padding: 0.5rem 0.8rem 0.6rem; border-radius: 8px; background: var(--panel-2); border: 2px solid var(--line); }

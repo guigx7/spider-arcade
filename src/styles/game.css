@@ -299,6 +299,25 @@
 /* No celular o poder mostra só o ícone; o nome segue no rótulo acessível e na dica. */
 @media (max-width: 520px) { .powers .power.btn > span { display: none; } .powers .power.btn { padding: 0; justify-content: center; } }
 
+/* ---------- Aranha grande do chefe ---------- */
+/* Oito quadros de 132×132 lado a lado; --hd é o tamanho na tela, sempre múltiplo de 132. */
+.boss-hd { display: block; width: var(--hd); height: var(--hd); background-size: 800% 100%; background-repeat: no-repeat; image-rendering: pixelated; animation: boss-hd-idle 1s steps(8) infinite; }
+@keyframes boss-hd-idle { from { background-position: 0 0; } to { background-position: 114.2857% 0; } }
+/* Entrada do chefe: desce grande no meio da mesa, se apresenta e sobe de volta pelo fio. */
+.boss-entrance { position: absolute; z-index: 30; pointer-events: none; animation: boss-entrance 2900ms both;
+  & .thread { position: absolute; left: calc(50% - var(--px) / 2); bottom: calc(100% - 1px); width: var(--px); height: 2000px; background: #dccaa4; }
+  & .boss-hd { position: relative; }
+}
+@keyframes boss-entrance {
+  0% { transform: translateY(var(--fall)); animation-timing-function: cubic-bezier(0.25, 0.7, 0.3, 1); }
+  26% { transform: translateY(4%); animation-timing-function: ease-in-out; }
+  34% { transform: translateY(-2%); animation-timing-function: ease-in-out; }
+  40%, 76% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  100% { transform: translateY(var(--fall)); }
+}
+:root[data-motion='reduced'] .boss-hd, :root[data-motion='reduced'] .round-boss .boss-hd { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .boss-hd, .round-boss .boss-hd { animation: none !important; } }
+
 /* ---------- Aranha do chefe ---------- */
 /* Desce pelo fio quando a rodada abre, balança como a mascote do menu e fica pendurada no vão do topo. */
 .boss-spider { position: absolute; z-index: 2; pointer-events: none; transform-origin: 50% calc(var(--fall) * -1);

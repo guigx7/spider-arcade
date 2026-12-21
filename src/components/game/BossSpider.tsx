@@ -5,6 +5,7 @@ import { bossSpiderUrl } from '../../art/sprites'
 import type { BoardLayout } from '../../animation/layout'
 import type { BossId, RoundEvent } from '../../modes/arcade/types'
 import { listen } from '../../services/bus'
+import { BOSS_HD as HD, BossPortrait } from './BossPortrait'
 
 /** Quando a regra do chefe age, a aranha faz o gesto: o cadeado fecha, a moeda cai, a runa acende. */
 const CUES: Record<BossId, (event: RoundEvent) => boolean> = {
@@ -24,6 +25,31 @@ const ACT_MS = 900
  * Desce pelo fio quando a rodada abre e depois fica ali, viva.
  */
 export function BossSpider({ boss, layout }: { boss: BossId; layout: BoardLayout }) {
+  // Primeiro a entrada grande no meio da mesa; quando ela sobe, a aranha pequena desce no vão.
+  const [entered, setEntered] = useState(reducedMotion)
+  if (!entered) return <BossEntrance boss={boss} layout={layout} onDone={() => { setEntered(true) }} />
+  return <HangingSpider boss={boss} layout={layout} />
+}
+
+const reducedMotion = (): boolean =>
+  document.documentElement.dataset.motion === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** A aranha grande desce no meio da mesa na maior escala inteira que cabe, se apresenta e sobe. */
+function BossEntrance({ boss, layout, onDone }: { boss: BossId; layout: BoardLayout; onDone: () => void }) {
+  const scale = Math.max(1, Math.floor(Math.min(layout.width * 0.7, layout.height * 0.6) / HD))
+  const size = HD * scale
+  const top = Math.max(0, (layout.height - size) * 0.4)
+  const style = { left: layout.width / 2 - size / 2, top, width: size, height: size, '--px': `${scale}px`, '--fall': `${-(top + size)}px` } as CSSProperties
+  return (
+    <span className="boss-entrance" style={style} aria-hidden="true" onAnimationEnd={(e) => { if (e.animationName === 'boss-entrance') onDone() }}>
+      <i className="thread" />
+      <BossPortrait boss={boss} scale={scale} />
+    </span>
+  )
+}
+
+/** A aranha pequena, pendurada no vão do topo, que faz o gesto quando a regra age. */
+function HangingSpider({ boss, layout }: { boss: BossId; layout: BoardLayout }) {
   const [act, setAct] = useState(false)
   const timers = useRef<number[]>([])
 

@@ -2,21 +2,22 @@ import type { Rank, Suit } from '../game/types.ts'
 import { THEMES, type ThemeId } from '../themes/themes.ts'
 import { drawDeckBack, drawFace, type DeckId } from './cardArt.ts'
 import { drawLetter, drawSpider, logoInk, type LogoLetter, type SpiderPose } from './logo.ts'
-import type { PixelGrid } from './pixelGrid.ts'
+import { PixelGrid } from './pixelGrid.ts'
 import type { BossId } from '../modes/arcade/types.ts'
 import { drawBossSpider, type BossPose } from './bossSpiders.ts'
+import kingSheet from '../assets/bosses/cursed-king.png'
 
 /** Converte a arte em imagens, uma vez por carta. O PNG fica em data URL: sem rede e sem requisição. */
 const SCALE = 4
 const cache = new Map<string, string>()
 
-function toUrl(grid: PixelGrid): string {
+function toUrl(grid: PixelGrid, scale = SCALE): string {
   const source = document.createElement('canvas')
   source.width = grid.w
   source.height = grid.h
   const out = document.createElement('canvas')
-  out.width = grid.w * SCALE
-  out.height = grid.h * SCALE
+  out.width = grid.w * scale
+  out.height = grid.h * scale
   const a = source.getContext('2d')
   const b = out.getContext('2d')
   if (!a || !b) return ''
@@ -56,3 +57,25 @@ export const spiderUrl = (theme: ThemeId, pose: SpiderPose): string =>
 
 export const bossSpiderUrl = (id: BossId, pose: BossPose): string =>
   cached(`boss:${id}:${pose}`, () => drawBossSpider(id, pose))
+
+/** Folha da aranha grande do chefe: 8 quadros de 132×132 lado a lado. O Rei vem pronto, do SpriteCook. */
+export async function bossSheetUrl(id: BossId): Promise<string> {
+  const key = `boss-hd:${id}`
+  const hit = cache.get(key)
+  if (hit !== undefined) return hit
+  // A arte grande fica fora do pacote inicial: só carrega quando um chefe aparece.
+  const { HD_BOSSES } = await import('./hd/index.ts')
+  const { FRAMES, S: HD } = await import('./hd/kit.ts')
+  const draw = HD_BOSSES[id]
+  let url = kingSheet
+  if (draw) {
+    const sheet = new PixelGrid(HD * FRAMES, HD)
+    for (let f = 0; f < FRAMES; f++) {
+      const g = draw(f)
+      for (let y = 0; y < HD; y++) sheet.data.set(g.data.subarray(y * HD * 4, (y + 1) * HD * 4), (y * HD * FRAMES + f * HD) * 4)
+    }
+    url = toUrl(sheet, 2)
+  }
+  cache.set(key, url)
+  return url
+}
