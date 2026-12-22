@@ -15,6 +15,7 @@ import { arcadeStuck, started, undoLeft, undoLimit, useGame } from '../../store/
 import { castPower, deal, hint, redoMove, undoMove } from '../../store/interactions'
 import { arcadeSnapshotOf, snapshotOf, type ArcadeSession, type Session } from '../../store/session'
 import { useBoard } from '../../store/boardStore'
+import { useStage } from '../../store/stageStore'
 import { useUi } from '../../store/uiStore'
 import { formatNumber, formatTime } from '../../utils/format'
 import { ArtifactIcon, ConsumableIcon } from '../game/arcadeIcons'
@@ -42,12 +43,19 @@ export function GameScreen() {
   const briefing = useGame((s) => s.briefing)
   const choosing = session?.kind === 'arcade' && briefing && outcome === null
 
-  // O resultado espera a última carta pousar.
+  // O resultado espera a última carta pousar e o palco esvaziar: letreiro, conta e festa passam antes.
+  const stageBusy = useStage((s) => s.current !== null)
+  const [due, setDue] = useState<string | null>(null)
   useEffect(() => {
     if (!outcome || !id) return
-    const timer = setTimeout(() => { setRevealed(id) }, outcomeDelay)
+    const timer = setTimeout(() => { setDue(id) }, outcomeDelay)
     return () => { clearTimeout(timer) }
   }, [outcome, outcomeDelay, id])
+  useEffect(() => {
+    if (!outcome || due !== id || !id || stageBusy) return
+    const timer = setTimeout(() => { setRevealed(id) }, outcomeDelay === 0 ? 0 : 450)
+    return () => { clearTimeout(timer) }
+  }, [outcome, due, id, stageBusy, outcomeDelay])
 
   const paused = overlay !== null || confirm !== null
   useEffect(() => {
@@ -143,15 +151,20 @@ function Label({ full, short }: { full: string; short: string }) {
 }
 
 function Hud({ session, onPause }: { session: Session; onPause: () => void }) {
-  if (session.kind === 'arcade') return <ArcadeHud session={session} onPause={onPause} />
+  return session.kind === 'arcade' ? <ArcadeHud session={session} onPause={onPause} /> : <ClassicHud session={session} onPause={onPause} />
+}
+
+/** Placar do Clássico e do Desafio diário. Também espera a conta entregar os pontos da sequência. */
+function ClassicHud({ session, onPause }: { session: Exclude<Session, ArcadeSession>; onPause: () => void }) {
   const snapshot = snapshotOf(session)
+  const held = useStage((s) => s.held)
   return (
     <header className="hud">
       <LogoLine />
       <dl>
         <div className="meter meter-score">
           <dt>Pontos</dt>
-          <dd><CountUp value={snapshot.score} /></dd>
+          <dd><CountUp value={Math.max(0, snapshot.score - held)} /></dd>
         </div>
         <div className="meter">
           <dt><Label full="Movimentos" short="Mov." /></dt>
@@ -173,6 +186,8 @@ function Hud({ session, onPause }: { session: Session; onPause: () => void }) {
 function ArcadeHud({ session, onPause }: { session: ArcadeSession; onPause: () => void }) {
   const state = arcadeSnapshotOf(session)
   const { config } = session
+  // A conta em cena ainda está levando os pontos: o placar só soma quando eles chegam.
+  const score = Math.max(0, state.score - useStage((s) => s.held))
   const done = state.table.completed.length
   const deals = state.table.stock.length / state.table.columns.length
   const eligible = isEligible(config, state)
@@ -180,10 +195,10 @@ function ArcadeHud({ session, onPause }: { session: ArcadeSession; onPause: () =
     <header className="hud">
       <LogoLine />
       <dl>
-        <div className="meter meter-score" data-done={state.score >= config.target || undefined}>
+        <div className="meter meter-score" data-done={score >= config.target || undefined}>
           <dt>Meta {formatNumber(config.target)}</dt>
-          <dd><CountUp value={state.score} /></dd>
-          <i style={{ transform: `scaleX(${Math.min(1, state.score / config.target)})` }} />
+          <dd><CountUp value={score} /></dd>
+          <i style={{ transform: `scaleX(${Math.min(1, score / config.target)})` }} />
         </div>
         <div className="meter" data-done={done >= config.minSequences || undefined}>
           <dt><Label full="Sequências" short="Seq." /></dt>
@@ -243,6 +258,8 @@ function ArcadeBar({ session }: { session: ArcadeSession }) {
   const goalFailed = objective?.id === 'no-consumables' && state.round.used > 0
   const hand = heldNow(state, session.spent)
   const playing = session.status === 'playing'
+  const arriving = useStage((s) => s.arriving)
+  const incoming = arriving ? hand.findLast((h) => h.id === arriving)?.key : undefined
   const rules = boss ? config.rules.map((r) => `${BOSSES[r].name}: ${BOSSES[r].text}`).join(' ') : ''
   return (
     <section className="arcade-bar" aria-label="Rodada do Arcade">
@@ -296,6 +313,7 @@ function ArcadeBar({ session }: { session: ArcadeSession }) {
               type="button"
               className="btn power"
               data-tone="reward"
+              data-arriving={held.key === incoming || undefined}
               aria-pressed={targeting === held.key}
               disabled={blocked}
               title={text}

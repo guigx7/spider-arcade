@@ -11,6 +11,7 @@ import type { Session } from '../../store/session'
 import { useSettings } from '../../store/settingsStore'
 import { useUi } from '../../store/uiStore'
 import { formatNumber, formatTime, longDate, plural } from '../../utils/format'
+import { DealerPerch } from '../game/BossPortrait'
 import { CardCascade } from '../fx/CardCascade'
 import { Button } from '../ui/Button'
 import { CountUp } from '../ui/CountUp'
@@ -129,6 +130,7 @@ export function VictoryDialog({ session, outcome, onQuit }: { session: Session; 
 
   return (
     <Dialog title={<Headline text="Vitória!" />} tone="reward" className="outcome victory" behind={<CardCascade />}>
+      <DealerPerch />
       <p className="final-score"><CountUp value={result.score} from={0} duration={1} /><span>pontos</span></p>
       <dl className="facts">
         {facts.map((f, i) => (

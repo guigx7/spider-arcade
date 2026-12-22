@@ -55,24 +55,37 @@ export const spiderUrl = (theme: ThemeId, pose: SpiderPose): string =>
   cached(`spider:${theme}:${pose}`, () => drawSpider(ink(theme, 'selected'), pose))
 
 
+/** Junta os 8 quadros de uma aranha grande lado a lado. A arte grande fica fora do pacote inicial. */
+async function sheetOf(draw: (frame: number) => PixelGrid): Promise<string> {
+  const { FRAMES, S: HD } = await import('./hd/kit.ts')
+  const sheet = new PixelGrid(HD * FRAMES, HD)
+  for (let f = 0; f < FRAMES; f++) {
+    const g = draw(f)
+    for (let y = 0; y < HD; y++) sheet.data.set(g.data.subarray(y * HD * 4, (y + 1) * HD * 4), (y * HD * FRAMES + f * HD) * 4)
+  }
+  return toUrl(sheet, 2)
+}
+
 /** Folha da aranha grande do chefe: 8 quadros de 132×132 lado a lado. O Rei vem pronto, do SpriteCook. */
 export async function bossSheetUrl(id: BossId): Promise<string> {
   const key = `boss-hd:${id}`
   const hit = cache.get(key)
   if (hit !== undefined) return hit
-  // A arte grande fica fora do pacote inicial: só carrega quando um chefe aparece.
   const { HD_BOSSES } = await import('./hd/index.ts')
-  const { FRAMES, S: HD } = await import('./hd/kit.ts')
   const draw = HD_BOSSES[id]
-  let url = kingSheet
-  if (draw) {
-    const sheet = new PixelGrid(HD * FRAMES, HD)
-    for (let f = 0; f < FRAMES; f++) {
-      const g = draw(f)
-      for (let y = 0; y < HD; y++) sheet.data.set(g.data.subarray(y * HD * 4, (y + 1) * HD * 4), (y * HD * FRAMES + f * HD) * 4)
-    }
-    url = toUrl(sheet, 2)
-  }
+  const url = draw ? await sheetOf(draw) : kingSheet
+  cache.set(key, url)
+  return url
+}
+
+/** A aranha da casa em versão detalhada, na cor do tema: é ela que desce durante a partida. */
+export async function dealerSheetUrl(theme: ThemeId): Promise<string> {
+  const key = `dealer-hd:${theme}`
+  const hit = cache.get(key)
+  if (hit !== undefined) return hit
+  const { drawDealer } = await import('./hd/dealer.ts')
+  const base = THEMES[theme].css['--selected'] as string
+  const url = await sheetOf((frame) => drawDealer(frame, base))
   cache.set(key, url)
   return url
 }

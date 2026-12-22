@@ -18,7 +18,7 @@ import { PlayingCard, type CardMark } from './PlayingCard'
 import { useBoardPointer } from './useBoardPointer'
 import { TableEmblem } from './TableEmblem'
 import { Web } from './Web'
-import { BossSpider } from './BossSpider'
+import { BossSpider, DealerSpider } from './BossSpider'
 import { MascotEntrance } from './MascotEntrance'
 import { PixelIcon } from '../ui/PixelIcon'
 import { useStats } from '../../store/statsStore'
@@ -75,7 +75,6 @@ export function Board({ session }: { session: Session }) {
       data-autofocus
     >
       <TableEmblem className="board-web" />
-      {!(session.kind === 'arcade' && session.config.boss) && <span className="board-spider" aria-hidden="true"><PixelIcon name="spider" /></span>}
       {layout && <BoardContents session={session} layout={layout} />}
     </div>
   )
@@ -142,7 +141,10 @@ function BoardContents({ session, layout }: { session: Session; layout: BoardLay
         <BossSpider key={`${session.run.seed}:${session.run.round}`} boss={session.config.boss} layout={layout} />
       )}
       {!(session.kind === 'arcade' && (session.config.boss || briefing)) && (
-        <MascotEntrance key={session.kind === 'arcade' ? `${session.run.seed}:${session.run.round}` : session.kind} layout={layout} />
+        <>
+          <MascotEntrance key={session.kind === 'arcade' ? `${session.run.seed}:${session.run.round}` : session.kind} layout={layout} />
+          {!layout.compact && layout.width > 900 && <DealerSpider layout={layout} />}
+        </>
       )}
       {!layout.compact && layout.width > 900 && !(session.kind === 'arcade' && session.config.boss) && (
         <p className="board-tag" style={{ top: layout.slots[0]?.y, height: layout.cardH * layout.slotScale }}>
@@ -288,12 +290,6 @@ function RunSlots({ layout, done, ghost, calm }: { layout: BoardLayout; done: nu
       )
     })
   }, [shown])
-
-  // A teia do fundo se tece conforme as sequências acendem, e a aranha desce pelo fio.
-  useEffect(() => {
-    const board = refs.current[0]?.parentElement
-    board?.style.setProperty('--weave', String(shown / layout.slots.length))
-  }, [shown, layout.slots.length])
 
   const total = layout.slots.length
   // O pisca de tensão é do Clássico, nas 8 sequências. No Arcade os espaços ficam parados.

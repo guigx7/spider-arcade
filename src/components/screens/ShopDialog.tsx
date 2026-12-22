@@ -13,6 +13,7 @@ import { isReduced } from '../../store/settingsStore'
 import { useUi } from '../../store/uiStore'
 import { formatNumber, plural } from '../../utils/format'
 import { ArtifactIcon, ConsumableIcon } from '../game/arcadeIcons'
+import { DealerPortrait } from '../game/BossPortrait'
 import { Button } from '../ui/Button'
 import { CountUp } from '../ui/CountUp'
 import { Dialog } from '../ui/Dialog'
@@ -28,22 +29,8 @@ const report = (refusal: Refusal | null) => {
 
 /* ---------- Peças comuns ---------- */
 
-function ArtifactCard({ id, level = 1, children, tags = true }: { id: ArtifactId; level?: number; children?: ReactNode; tags?: boolean }) {
-  const info = ARTIFACTS[id]
-  return (
-    <>
-      <ArtifactIcon id={id} />
-      <strong>{info.name}{level > 1 && <em className="level"> +</em>}</strong>
-      <span>{info.text}{level > 1 && ' Valores dobrados pela Forja.'}</span>
-      {tags && <small>{RARITY_NAME[info.rarity]}</small>}
-      {children}
-    </>
-  )
-}
-
 /**
- * Fileira de artefatos. A ordem importa: a conta passa da esquerda para a
- * direita, e o Espelho Negro copia o primeiro que valer.
+ * Fileira de artefatos. A ordem importa: a conta passa de cima para baixo, e o Espelho Negro copia o primeiro que valer.
  */
 function Lineup({ run, tools, pick }: {
   run: ArcadeRun
@@ -53,31 +40,30 @@ function Lineup({ run, tools, pick }: {
 }) {
   const act = useGame((s) => s.shop)
   return (
-    <ol className="lineup">
-      {Array.from({ length: run.artifactSlots }, (_, i) => {
-        const artifact = run.artifacts[i]
-        if (!artifact) return <li key={`empty-${i}`} className="lineup-empty" aria-label="Espaço livre"><span>Livre</span></li>
+    <ol className="lineup" data-pick={pick ? true : undefined}>
+      {run.artifacts.map((artifact, i) => {
         const info = ARTIFACTS[artifact.id]
         return (
-          <motion.li key={artifact.uid} layout={!isReduced()} className="perk-card" data-rarity={info.rarity} data-picking={pick ? true : undefined} title={info.text}>
-            <ArtifactCard id={artifact.id} level={artifact.level} />
-            {pick && (
-              <div className="perk-tools">
-                <Button size="sm" tone="select" disabled={pick.can ? !pick.can(artifact) : false} onClick={() => { pick.onPick(artifact) }}>{pick.label(artifact)}</Button>
-              </div>
-            )}
+          <motion.li key={artifact.uid} layout={!isReduced()} className="perk" data-rarity={info.rarity}>
+            <ArtifactIcon id={artifact.id} />
+            <div className="perk-text">
+              <strong>{info.name}{artifact.level > 1 && <em className="level"> +</em>}</strong>
+              <span>{info.text}{artifact.level > 1 && ' Valores dobrados pela Forja.'}</span>
+            </div>
+            {pick && <Button size="sm" tone="select" disabled={pick.can ? !pick.can(artifact) : false} onClick={() => { pick.onPick(artifact) }}>{pick.label(artifact)}</Button>}
             {tools && !pick && (
               <div className="perk-tools">
-                <Button size="sm" icon={<PixelIcon name="arrow" />} className="flip-x" aria-label={`Mover ${info.name} para a esquerda`} disabled={i === 0} onClick={() => { report(act({ t: 'shift', uid: artifact.uid, by: -1 })) }} />
-                <Button size="sm" tone="danger" onClick={() => { report(act({ t: 'sell', uid: artifact.uid })) }} aria-label={`Vender ${info.name} por ${coins(sellValue(artifact))}`}>
-                  Vender +{sellValue(artifact)}
-                </Button>
-                <Button size="sm" icon={<PixelIcon name="arrow" />} aria-label={`Mover ${info.name} para a direita`} disabled={i === run.artifacts.length - 1} onClick={() => { report(act({ t: 'shift', uid: artifact.uid, by: 1 })) }} />
+                <button type="button" className="nudge" data-up aria-label={`${info.name}: contar antes`} title="Contar antes" disabled={i === 0} onClick={() => { play('select'); report(act({ t: 'shift', uid: artifact.uid, by: -1 })) }}><PixelIcon name="arrow" /></button>
+                <button type="button" className="nudge" aria-label={`${info.name}: contar depois`} title="Contar depois" disabled={i === run.artifacts.length - 1} onClick={() => { play('select'); report(act({ t: 'shift', uid: artifact.uid, by: 1 })) }}><PixelIcon name="arrow" /></button>
+                <button type="button" className="sell" onClick={() => { play('button'); report(act({ t: 'sell', uid: artifact.uid })) }} aria-label={`Vender ${info.name} por ${coins(sellValue(artifact))}`}>
+                  Vender<span><PixelIcon name="coin" />{sellValue(artifact)}</span>
+                </button>
               </div>
             )}
           </motion.li>
         )
       })}
+      {!pick && run.artifactSlots > run.artifacts.length && <li className="perk-empty">{plural(run.artifactSlots - run.artifacts.length, 'espaço livre', 'espaços livres')}</li>}
     </ol>
   )
 }
@@ -85,12 +71,12 @@ function Lineup({ run, tools, pick }: {
 /** Poderes guardados para as próximas rodadas. */
 function Hand({ run }: { run: ArcadeRun }) {
   return (
-    <ul className="hand-row" aria-label="Poderes guardados">
+    <ul className="hand-row" aria-label={`Poderes guardados, ${run.consumables.length} de ${run.consumableSlots}`}>
       {Array.from({ length: run.consumableSlots }, (_, i) => {
         const id = run.consumables[i]
         return id
           ? <li key={i} title={`${CONSUMABLES[id].name}: ${CONSUMABLES[id].text}`}><ConsumableIcon id={id} /><span>{CONSUMABLES[id].name}</span></li>
-          : <li key={i} data-empty aria-label="Espaço livre" />
+          : <li key={i} data-empty aria-label="Espaço livre">Livre</li>
       })}
     </ul>
   )
@@ -151,7 +137,10 @@ export function RewardDialog({ run, onQuit }: { run: ArcadeRun; onQuit: () => vo
                     return option.ids.map((id) => (
                       <li key={`${i}-${id}`}>
                         <article className="ware" data-kind="artifact" data-rarity={ARTIFACTS[id].rarity}>
-                          <ArtifactCard id={id} />
+                          <div className="ware-art"><ArtifactIcon id={id} /></div>
+                          <strong>{ARTIFACTS[id].name}</strong>
+                          <span>{ARTIFACTS[id].text}</span>
+                          <small>{`Artefato ${RARITY_NAME[ARTIFACTS[id].rarity].toLowerCase()}`}</small>
                           <Button size="sm" tone="primary" onClick={() => { pickArtifact(i, id) }}>Pegar</Button>
                         </article>
                       </li>
@@ -161,7 +150,7 @@ export function RewardDialog({ run, onQuit }: { run: ArcadeRun; onQuit: () => vo
                   return (
                     <li key={i}>
                       <article className="ware" data-kind={option.kind}>
-                        {view.icon}
+                        <div className="ware-art">{view.icon}</div>
                         <strong>{view.title}</strong>
                         <span>{view.text}</span>
                         <Button size="sm" tone="primary" data-autofocus={i === 0 || undefined} onClick={() => { report(choose(i)) }}>Pegar</Button>
@@ -197,52 +186,60 @@ export function ShopDialog({ run, onQuit }: { run: ArcadeRun; onQuit: () => void
   }
   const swapping = swap === null ? null : shop.items[swap]
   return (
-    <Dialog title="Loja" tone="reward" wide className="outcome shop">
+    <Dialog title="Loja" tone="reward" wide className="outcome shop shop-floor">
+      <div className="shop-top">
+        <span className="shop-keeper" aria-hidden="true"><i className="thread" /><DealerPortrait scale={1} /></span>
+        <Purse run={run} />
+      </div>
       <div className="dialog-scroll">
-        <div className="shop-bar">
-          <Purse run={run} />
-          <Hand run={run} />
-        </div>
         {swapping?.kind === 'artifact' && swap !== null
           ? (
-            <>
-              <h3>Sua fileira está cheia <small>Escolha o artefato que sai para {ARTIFACTS[swapping.id].name} entrar. Ele é vendido pela metade do preço.</small></h3>
+            <section className="shop-swap">
+              <h3>Sua fileira está cheia</h3>
+              <p className="note">Escolha o artefato que sai para {ARTIFACTS[swapping.id].name} entrar. Ele é vendido pela metade do preço.</p>
               <Lineup run={run} pick={{
                 label: (a) => `Trocar, +${sellValue(a)}`,
                 can: (a) => canBuy(run, swap, a.uid) === null,
                 onPick: (a) => { report(act({ t: 'buy', index: swap, replace: a.uid })); setSwap(null) },
               }} />
               <div className="actions"><Button onClick={() => { setSwap(null) }}>Voltar à loja</Button></div>
-            </>
+            </section>
           )
           : (
-            <>
-              <h3>Sua fileira <small>{run.artifacts.length}/{run.artifactSlots}. A conta passa da esquerda para a direita.</small></h3>
-              <Lineup run={run} tools />
-              <h3>À venda {run.blackMarket && <small>Mercado negro: mais raros, 2 moedas a mais cada.</small>}</h3>
-              <ul className="stock">
-                {shop.items.map((item, i) => (
-                  <motion.li
-                    key={`${shop.rerolls}-${i}`}
-                    initial={isReduced() ? false : { rotateY: 90, y: 24 }}
-                    animate={{ rotateY: 0, y: 0 }}
-                    transition={{ type: 'spring', stiffness: 230, damping: 19, delay: 0.08 + i * 0.07 }}
-                  >
-                    <Ware run={run} item={item} index={i} onBuy={() => { buy(i) }} />
-                  </motion.li>
-                ))}
-              </ul>
-            </>
+            <div className="shop-columns">
+              <section>
+                <h3>À venda{run.blackMarket && <small>Mercado negro: mais raros, 2 moedas a mais</small>}</h3>
+                <ul className="stock">
+                  {shop.items.map((item, i) => (
+                    <motion.li
+                      key={`${shop.rerolls}-${i}`}
+                      data-wide={item.kind !== 'artifact' || undefined}
+                      initial={isReduced() ? false : { rotateY: 90, y: 24 }}
+                      animate={{ rotateY: 0, y: 0 }}
+                      transition={{ type: 'spring', stiffness: 230, damping: 19, delay: 0.08 + i * 0.07 }}
+                    >
+                      <Ware run={run} item={item} index={i} onBuy={() => { buy(i) }} />
+                    </motion.li>
+                  ))}
+                </ul>
+              </section>
+              <section className="shop-mine">
+                <h3>Seus artefatos<small>{run.artifacts.length} de {run.artifactSlots}, contam de cima para baixo</small></h3>
+                <Lineup run={run} tools />
+                <h3>Seus poderes<small>{run.consumables.length} de {run.consumableSlots}</small></h3>
+                <Hand run={run} />
+              </section>
+            </div>
           )}
       </div>
       <div className="actions shop-actions">
+        <Button onClick={onQuit}>Salvar e sair</Button>
         <Button tone="select" icon={<PixelIcon name="restart" />} disabled={run.coins < price} aria-label={`Trocar estoque por ${coins(price)}`} onClick={() => { report(act({ t: 'reroll' })) }}>
-          Trocar estoque · {price}
+          Trocar estoque<span className="price"><PixelIcon name="coin" />{price}</span>
         </Button>
         <Button tone="primary" size="lg" data-autofocus onClick={() => { navigate('game', () => { report(act({ t: 'leave' })) }) }}>
-          Seguir
+          Próxima rodada
         </Button>
-        <Button onClick={onQuit}>Salvar e sair</Button>
       </div>
     </Dialog>
   )
@@ -252,25 +249,21 @@ function Ware({ run, item, index, onBuy }: { run: ArcadeRun; item: ShopItem; ind
   const refusal = canBuy(run, index)
   // Fileira cheia não trava a compra: abre a troca.
   const blocked = refusal !== null && !(refusal === 'full' && item.kind === 'artifact')
-  const label = item.sold ? 'Vendido' : blocked ? `${REFUSAL[refusal]} · ${item.price}` : refusal === 'full' ? <><PixelIcon name="coin" />Trocar por {item.price}</> : <><PixelIcon name="coin" />Comprar por {item.price}</>
-  if (item.kind === 'artifact') {
-    return (
-      <article className="ware" data-kind="artifact" data-rarity={ARTIFACTS[item.id].rarity} data-sold={item.sold || undefined}>
-        <ArtifactCard id={item.id} />
-        <Button size="sm" tone={blocked ? 'quiet' : 'primary'} disabled={blocked} onClick={onBuy}>{label}</Button>
-      </article>
-    )
-  }
-  const view = item.kind === 'consumable'
-    ? { icon: <ConsumableIcon id={item.id} />, title: CONSUMABLES[item.id].name, text: CONSUMABLES[item.id].text, tag: 'Poder, um uso' }
-    : { icon: <PixelIcon name="rune" />, title: `${ENCHANTS[item.enchant].name}: ${runCardName(run, item.cardId)}`, text: ENCHANTS[item.enchant].text, tag: 'Encantamento de carta' }
+  const label = item.sold ? 'Vendido' : blocked ? REFUSAL[refusal] : refusal === 'full' ? 'Trocar' : 'Comprar'
+  const view = item.kind === 'artifact'
+    ? { icon: <ArtifactIcon id={item.id} />, title: ARTIFACTS[item.id].name, text: ARTIFACTS[item.id].text, tag: `Artefato ${RARITY_NAME[ARTIFACTS[item.id].rarity].toLowerCase()}` }
+    : item.kind === 'consumable'
+      ? { icon: <ConsumableIcon id={item.id} />, title: CONSUMABLES[item.id].name, text: CONSUMABLES[item.id].text, tag: 'Poder, um uso' }
+      : { icon: <PixelIcon name="rune" />, title: `${ENCHANTS[item.enchant].name}: ${runCardName(run, item.cardId)}`, text: ENCHANTS[item.enchant].text, tag: 'Encantamento de carta' }
   return (
-    <article className="ware" data-kind={item.kind} data-sold={item.sold || undefined}>
-      {view.icon}
+    <article className="ware" data-kind={item.kind} data-rarity={item.kind === 'artifact' ? ARTIFACTS[item.id].rarity : undefined} data-sold={item.sold || undefined}>
+      <div className="ware-art">{view.icon}</div>
       <strong>{view.title}</strong>
       <span>{view.text}</span>
       <small>{view.tag}</small>
-      <Button size="sm" tone={blocked ? 'quiet' : 'primary'} disabled={blocked} onClick={onBuy}>{label}</Button>
+      <Button size="sm" tone={blocked ? 'quiet' : 'primary'} disabled={blocked} onClick={onBuy} aria-label={`${label}: ${view.title}, ${coins(item.price)}`}>
+        {label}{!item.sold && <span className="price"><PixelIcon name="coin" />{item.price}</span>}
+      </Button>
     </article>
   )
 }
@@ -335,7 +328,7 @@ export function EventDialog({ run, onQuit }: { run: ArcadeRun; onQuit: () => voi
         <p className="event-text">{info.text}</p>
         {detail && <p className="note">{detail}</p>}
         {event.artifact && (event.id === 'crown-for-slot' || event.id === 'trade' || event.id === 'bargain') && (
-          <article className="ware event-ware" data-kind="artifact" data-rarity={ARTIFACTS[event.artifact].rarity}><ArtifactCard id={event.artifact} /></article>
+          <article className="ware event-ware" data-kind="artifact" data-rarity={ARTIFACTS[event.artifact].rarity}><div className="ware-art"><ArtifactIcon id={event.artifact} /></div><strong>{ARTIFACTS[event.artifact].name}</strong><span>{ARTIFACTS[event.artifact].text}</span><small>{`Artefato ${RARITY_NAME[ARTIFACTS[event.artifact].rarity].toLowerCase()}`}</small></article>
         )}
         <div className="shop-bar"><Purse run={run} /><Hand run={run} /></div>
         {event.id === 'forge' && (

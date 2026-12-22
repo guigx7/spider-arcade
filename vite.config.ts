@@ -2,10 +2,18 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
+import { appVersion } from './scripts/version.ts'
 
 export default defineConfig({
   base: './',
   plugins: [
+    {
+      name: 'app-version',
+      transformIndexHtml: () => {
+        const version = appVersion()
+        return version ? [{ tag: 'meta', attrs: { name: 'app-version', content: version }, injectTo: 'head' as const }] : []
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({

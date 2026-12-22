@@ -180,7 +180,13 @@ export function burst({ x, y, count, colors, speed = 260, size = 8, life = 0.7, 
 
 export function floatText(x: number, y: number, text: string, color: string, size = 26): void {
   const reduced = isReduced()
-  texts.push({ x: Math.min(innerWidth - 40, Math.max(40, x)), y, text, color, life: reduced ? 1 : 1.1, max: reduced ? 1 : 1.1, size, rise: reduced ? 0 : 54 })
+  // O texto inteiro cabe na tela, mesmo nascendo na primeira ou na última coluna.
+  let half = 40
+  if (g) {
+    g.font = `700 ${Math.round(size * 1.2)}px "Spidercade Pixel", "Pixelify Sans Variable", monospace`
+    half = Math.min(innerWidth / 2, g.measureText(text).width / 2 + 10)
+  }
+  texts.push({ x: Math.min(innerWidth - half, Math.max(half, x)), y, text, color, life: reduced ? 1 : 1.1, max: reduced ? 1 : 1.1, size, rise: reduced ? 0 : 54 })
   if (texts.length > 12) texts.shift()
   wake()
 }

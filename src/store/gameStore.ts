@@ -16,11 +16,14 @@ import { dailyConfig, dateKey } from '../modes/daily.ts'
 import { emit } from '../services/bus.ts'
 import { clearSession, loadRun, loadSession, retireLegacyArcade, saveSession } from '../services/sessionStorage.ts'
 import { useBoard } from './boardStore.ts'
-import { tallyEnd } from './tallyStore.ts'
+import { useStage } from './stageStore.ts'
 
-/** Quando a última jogada termina de animar, conta inclusa. */
+/** Quando as cartas da última jogada assentam. Letreiros e conta têm a fila própria (stageStore). */
 let busyUntil = 0
-import { BANNER_MS } from './bannerStore.ts'
+/** Respiro entre a última carta e o "Sem movimentos". */
+const LOSS_PAUSE = 350
+/** Folga para o último letreiro entrar na fila antes de a tela de resultado olhar para ela. */
+const CURTAIN_CALL = 80
 import { arcadeSnapshotOf, snapshotOf, type ArcadeSession, type Session, type SessionKind } from './session.ts'
 import { dailyStreak, useStats, type GameResult, type Records } from './statsStore.ts'
 import { readMoments } from '../game/moments.ts'
@@ -284,8 +287,9 @@ export const useGame = create<GameStore>()((set, get) => {
       if (!isEligible(session.config, arcadeSnapshotOf(session))) return
       const closed = closeRound(session, { won: true }, elapsed)
       useBoard.getState().patch({ selection: null, hint: null, targeting: null })
-      // Avançar no meio da conta: o painel espera a conta e as cartas assentarem.
-      set({ session: closed.session, outcome: closed.outcome, outcomeDelay: Math.max(0, busyUntil - Date.now()) })
+      const at = Math.max(0, busyUntil - Date.now())
+      set({ session: closed.session, outcome: closed.outcome, outcomeDelay: at + CURTAIN_CALL })
+      emit({ type: 'round-won', at })
     },
 
     resume(kind) {
@@ -332,15 +336,13 @@ export const useGame = create<GameStore>()((set, get) => {
       const step = { ...advanced, session: { ...advanced.session, splits } as Session }
       const timeline = buildTimeline(before, step.events, currentPace())
       setTimeline(timeline)
-      busyUntil = Date.now() + (currentPace().scale > 0 ? Math.max(timeline.end, tallyEnd(timeline.fx)) : 0)
+      busyUntil = Date.now() + (currentPace().scale > 0 ? timeline.end : 0)
       useBoard.getState().patch({ selection: null, hint: null, hintStep: 0, dropColumn: null, dragging: false, targeting: null })
       const over = step.session.status !== 'playing'
       if (over) {
-        // Se a última jogada fechou uma sequência, a loja espera a conta terminar.
-        const counting = currentPace().scale > 0 ? tallyEnd(timeline.fx) + 250 : 0
-        // E a faixa de vitória ou derrota passa antes do resultado.
-        const banner = currentPace().scale > 0 ? BANNER_MS - 250 : 0
-        set({ ...conclude(step.session, elapsed), outcomeDelay: Math.max(timeline.end + 900 * currentPace().scale + 200, counting) + banner })
+        // Até aqui tudo já entrou na fila do palco; a tela de resultado ainda espera a fila esvaziar.
+        const last = Math.max(timeline.end, ...timeline.fx.map((cue) => cue.at))
+        set({ ...conclude(step.session, elapsed), outcomeDelay: last + LOSS_PAUSE + CURTAIN_CALL })
       } else {
         set({ session: step.session })
         saveSession(step.session, elapsed)
@@ -353,7 +355,7 @@ export const useGame = create<GameStore>()((set, get) => {
       }
       emit({ type: 'timeline', timeline, cause: 'action' })
       if (session.kind !== 'arcade') readPlay(session, before, after, step.events, timeline, elapsed)
-      if (step.session.status === 'lost') emit({ type: 'round-lost' })
+      if (step.session.status === 'lost') emit({ type: 'round-lost', at: timeline.end + LOSS_PAUSE })
       return null
     },
 
@@ -398,6 +400,7 @@ export const useGame = create<GameStore>()((set, get) => {
       if (session?.kind !== 'arcade' || session.status !== 'playing' || session.run.phase !== 'round') return
       const closed = closeRound(session, { won: false, reason: 'gave-up' }, elapsed)
       useBoard.getState().patch({ selection: null, hint: null, targeting: null })
+      useStage.getState().clear()
       set({ session: closed.session, outcome: closed.outcome, outcomeDelay: 0 })
     },
     giveUpRun() {
@@ -416,7 +419,7 @@ export const useGame = create<GameStore>()((set, get) => {
       const { session, elapsed } = get()
       if (!session || session.status !== 'playing') return
       const ended = { ...session, status: 'lost' } as Session
-      const delay = currentPace().scale > 0 ? BANNER_MS - 250 : 0
+      const delay = LOSS_PAUSE + CURTAIN_CALL
       if (session.kind === 'arcade') {
         const closed = closeRound(session, { won: false, reason: 'stuck' }, elapsed)
         set({ session: closed.session, outcome: { ...closed.outcome, stuck: true } as Outcome, outcomeDelay: delay })
@@ -429,7 +432,7 @@ export const useGame = create<GameStore>()((set, get) => {
       }
       // A mesa esfria: o fogo da moldura apaga com o fim.
       useBoard.getState().patch({ rhythm: 0 })
-      emit({ type: 'round-lost' })
+      emit({ type: 'round-lost', at: LOSS_PAUSE })
     },
     leave() {
       get().persist()

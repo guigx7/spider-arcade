@@ -16,8 +16,7 @@ import { Button } from './components/ui/Button'
 import { Dialog } from './components/ui/Dialog'
 import { ScreenFrame } from './components/ui/ScreenFrame'
 import { ToastLayer } from './components/ui/Toast'
-import { TallyLayer } from './components/fx/TallyLayer'
-import { BannerLayer } from './components/fx/BannerLayer'
+import { StageLayer } from './components/fx/StageLayer'
 import { AchievementLayer } from './components/fx/AchievementLayer'
 import { unlockAudio } from './services/audio'
 import { startFeedback } from './services/feedback'
@@ -98,8 +97,7 @@ export function App() {
       <UpdateNotice />
       <ToastLayer />
       <ParticleLayer />
-      <TallyLayer />
-      <BannerLayer />
+      <StageLayer />
       <AchievementLayer />
       <Curtain />
       <CrtOver />

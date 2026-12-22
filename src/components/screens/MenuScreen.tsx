@@ -10,6 +10,7 @@ import { isReduced, useSettings } from '../../store/settingsStore'
 import { useStats } from '../../store/statsStore'
 import { useUi } from '../../store/uiStore'
 import { formatNumber, formatTime, suitsLabel } from '../../utils/format'
+import { appVersion } from '../../utils/version'
 import { TableEmblem } from '../game/TableEmblem'
 import { Button } from '../ui/Button'
 import { Logo } from '../ui/Logo'
@@ -66,13 +67,14 @@ export function MenuScreen() {
             Desafio diário
             <small>{daily?.won ? `Vencido hoje com ${formatNumber(daily.score)} pontos` : 'Um baralho por dia, igual para todos'}</small>
           </Button>
-          <Button tone="danger" size="lg" icon={<PixelIcon name="swords" />} onClick={() => { navigate('arcade') }}>Arcade<small>Oito rodadas, combos e poderes</small></Button>
+          <Button tone="danger" size="lg" icon={<PixelIcon name="swords" />} onClick={() => { navigate('arcade') }}>Arcade<small>Nove rodadas, combos e poderes</small></Button>
           <div className="menu-row">
             <Button icon={<PixelIcon name="chart" />} onClick={() => { navigate('stats') }}>Estatísticas</Button>
             <Button icon={<PixelIcon name="gear" />} onClick={() => { navigate('settings') }}>Configurações</Button>
             <Button icon={<PixelIcon name="help" />} onClick={() => { navigate('help') }}>Como jogar</Button>
           </div>
         </nav>
+        {appVersion() && <p className="app-version">Versão {appVersion()}</p>}
       </div>
       <Showcase />
     </main>

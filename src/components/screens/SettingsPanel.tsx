@@ -1,3 +1,4 @@
+import { appVersion } from '../../utils/version'
 import { DECKS, type DeckId } from '../../art/cardArt'
 import { DECK_LEVEL, deckOpen, levelOf, PROGRESSION } from '../../modes/progress'
 import { useProgress } from '../../store/progressStore'
@@ -91,6 +92,7 @@ export function SettingsPanel() {
           <Button icon={<PixelIcon name="restart" />} onClick={s.reset}>Restaurar padrões</Button>
         </div>
         {needsManualInstall() && <p className="note">Para instalar no iPhone ou iPad, toque em Compartilhar e depois em Adicionar à Tela de Início.</p>}
+        {appVersion() && <p className="setting-note">Versão {appVersion()}</p>}
       </section>
     </div></div>
   )

@@ -6,11 +6,11 @@ import { useSettings } from '../store/settingsStore'
 import { useStats } from '../store/statsStore'
 import { useUi } from '../store/uiStore'
 import { useProgress } from '../store/progressStore'
-import { useBanner } from '../store/bannerStore'
+import { useStage } from '../store/stageStore'
 
 /** Ganchos para dirigir o jogo em testes manuais e automatizados. Fora do build de produção. */
 const bridge = {
-  useBanner, useBoard, useGame, useProgress, useSettings, useStats, useUi,
+  useStage, useBoard, useGame, useProgress, useSettings, useStats, useUi,
   /** Joga sozinho até `steps` ações ou até o fim. */
   async autoplay(steps = 2000, wait = 0): Promise<number> {
     const bot = createBot()

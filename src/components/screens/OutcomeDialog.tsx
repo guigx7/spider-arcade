@@ -3,6 +3,7 @@ import type { Session } from '../../store/session'
 import { useUi } from '../../store/uiStore'
 import { formatNumber, formatTime } from '../../utils/format'
 import { Button } from '../ui/Button'
+import { DealerPerch } from '../game/BossPortrait'
 import { Dialog } from '../ui/Dialog'
 import { EventDialog, RewardDialog, RunSummary, ShopDialog } from './ShopDialog'
 import { Headline, VictoryDialog } from './VictoryDialog'
@@ -35,6 +36,7 @@ function StuckEnd({ session, outcome, onQuit }: { session: Session; outcome: Ext
   }
   return (
     <Dialog title={<Headline text="Fim de jogo" />} tone="danger" className="outcome">
+      <DealerPerch />
       <p className="note">A mesa travou sem saída. A partida conta como derrota.</p>
       <dl className="facts">
         <div><dt>Sequências</dt><dd>{result.runs}/8</dd></div>

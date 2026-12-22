@@ -105,15 +105,6 @@
 }
 .board:focus-visible { border-color: var(--reward); }
 .board-web { position: absolute; width: max(120%, 900px); left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--table-line); opacity: 0.2; pointer-events: none; }
-/* A aranha desce pelo fio a cada sequência, em degraus de pixel. */
-@property --weave { syntax: '<number>'; inherits: true; initial-value: 0; }
-.board { transition: --weave 900ms steps(6); }
-.board-spider { position: absolute; left: 50%; top: calc(4% + var(--weave) * 38%); width: 24px; translate: -50% 0; color: var(--table-line); opacity: 0.45; pointer-events: none;
-  animation: spider-bob 1.6s steps(2) infinite;
-  & svg { display: block; width: 100%; image-rendering: pixelated; }
-  &::before { content: ''; position: absolute; left: calc(50% - 1px); bottom: 80%; width: 2px; height: 2000px; background: currentColor; }
-}
-@keyframes spider-bob { 50% { translate: -50% 2px; } }
 .board-tag, .stock-label { position: absolute; display: grid; align-content: center; font-family: var(--display); font-size: 1.15rem; line-height: 1.15; pointer-events: none;
   & span { font-family: var(--ui); font-size: 0.85rem; color: color-mix(in srgb, var(--table-line) 45%, white); }
 }
@@ -253,12 +244,6 @@
 .chip-boss { --accent: var(--danger); background: color-mix(in srgb, var(--danger) 14%, var(--panel));
   & b { display: flex; align-items: center; gap: 0.35rem; color: color-mix(in srgb, var(--danger) 55%, white); & svg { flex: none; width: 15px; height: 15px; } } }
 
-/* ---------- Faixa de impacto ---------- */
-.banner { position: fixed; inset: 0; z-index: 62; pointer-events: none; }
-.banner-sprite { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-.banner-sub { position: absolute; left: 50%; translate: -50% 0; margin: 0; padding: 0.2rem 0.8rem 0.3rem; white-space: nowrap; font-family: var(--display); font-size: clamp(1.05rem, 2.6vw, 1.5rem); color: #f4ecd6;
-  background: #191329; border: 2px solid #f4ecd6; box-shadow: 4px 4px 0 #191329;
-  &[data-on='false'] { visibility: hidden; } }
 
 /* ---------- Calor do combo: a mesa e o fundo esquentam ---------- */
 .backdrop { transition: filter 600ms ease; }
@@ -268,7 +253,7 @@
 /* O calor agora é o fogo em pixel na moldura (FrameFire): a mesa em si não muda. */
 .frame-fire { position: absolute; z-index: 1; image-rendering: pixelated; pointer-events: none; }
 .game > :is(.hud, .arcade-bar, .controls) { position: relative; z-index: 2; }
-:root[data-motion='reduced'] :is(.run-slot, .run-slot::after, .board-spider, .rhythm) { animation: none !important; }
+:root[data-motion='reduced'] :is(.run-slot, .run-slot::after, .rhythm) { animation: none !important; }
 :root[data-motion='reduced'] .board { transition: none; }
 
 /* ---------- Arcade V2: mesa e barra ---------- */
@@ -318,14 +303,10 @@
 :root[data-motion='reduced'] .boss-hd, :root[data-motion='reduced'] .round-boss .boss-hd { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .boss-hd, .round-boss .boss-hd { animation: none !important; } }
 
-/* ---------- Abertura com a aranha do menu ---------- */
+/* ---------- Abertura com a aranha da casa ---------- */
 .mascot-entrance { position: absolute; z-index: 1300; pointer-events: none; animation: mascot-entrance 2400ms both;
-  & .thread { position: absolute; left: calc(50% - var(--px) / 2); bottom: calc(100% - var(--px) * 9); width: var(--px); height: 2000px; background: color-mix(in srgb, var(--selected) 60%, white); }
+  & .thread { position: absolute; left: calc(50% - var(--px) / 4); bottom: calc(100% - 2px); width: calc(var(--px) / 2); height: 2000px; background: #dccaa4; }
   & .body { display: block; position: relative; width: 100%; height: 100%; transform-origin: 50% 0; animation: mascot-wiggle 2400ms both; }
-  & img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-  & .pose { visibility: hidden; }
-  & .pose-step { animation: mascot-step 2400ms steps(1) both; }
-  & .pose-blink { animation: mascot-blink 2400ms steps(1) both; }
   /* Anel de pixels quando ela pousa. */
   & .burst { position: absolute; left: 50%; top: 55%; width: 10px; height: 10px; translate: -50% -50%; border-radius: 0; opacity: 0;
     box-shadow: calc(var(--px) * -14) 0 0 var(--px) var(--selected), calc(var(--px) * 14) 0 0 var(--px) var(--selected), 0 calc(var(--px) * -10) 0 var(--px) var(--reward), 0 calc(var(--px) * 10) 0 var(--px) var(--reward),
@@ -340,8 +321,6 @@
   100% { transform: translateY(var(--fall)); }
 }
 @keyframes mascot-wiggle { 0%, 42% { rotate: 0deg; } 48% { rotate: -6deg; } 54% { rotate: 6deg; } 60% { rotate: -4deg; } 66%, 100% { rotate: 0deg; } }
-@keyframes mascot-step { 0%, 46% { visibility: hidden; } 47%, 53% { visibility: visible; } 54%, 59% { visibility: hidden; } 60%, 66% { visibility: visible; } 67%, 100% { visibility: hidden; } }
-@keyframes mascot-blink { 0%, 69% { visibility: hidden; } 70%, 73% { visibility: visible; } 74%, 100% { visibility: hidden; } }
 @keyframes mascot-burst { 0%, 27% { opacity: 0; scale: 0.4; } 30% { opacity: 1; scale: 0.6; } 44% { opacity: 0; scale: 1.6; } 100% { opacity: 0; } }
 :root[data-motion='reduced'] .mascot-entrance { display: none; }
 
@@ -357,6 +336,9 @@
   &[data-act] .boss-hd { filter: brightness(1.35) drop-shadow(0 0 0 var(--danger)); }
 }
 .boss-hang[data-boss='fog'][data-act] .sway { animation: boss-fade 900ms steps(1) both; }
+/* A aranha da casa só vai para o vão depois de se apresentar no meio da mesa. */
+.boss-hang[data-boss='dealer'] .roam { animation-delay: 2.3s, 3.7s; }
+.boss-hang[data-boss='dealer'][data-act] .boss-hd { filter: brightness(1.2); }
 .boss-hang[data-boss='monolith'] .roam { animation: boss-hang-drop 900ms steps(4) both, boss-roam 16s 1.4s steps(12) infinite; }
 @keyframes boss-hang-drop { from { translate: 0 var(--fall); } 70% { translate: 0 6%; } to { translate: 0 0; } }
 @keyframes boss-roam {
@@ -385,24 +367,6 @@
 .seq-flash { position: fixed; inset: 0; z-index: 59; pointer-events: none; background: #fff6dc; animation: seq-flash 220ms steps(3) both; }
 @keyframes seq-flash { from { opacity: 0.4; } to { opacity: 0; } }
 
-/* Letreiro: estoura torto, assenta, sobe e some. Sombra em degraus de pixel, sem desfoque. */
-.seq-banner { --ink: var(--reward); --deep: var(--reward-deep);
-  position: fixed; z-index: 61; display: grid; justify-items: center; pointer-events: none; translate: -50% -50%;
-  animation: seq-banner 1500ms both;
-  & b { font-family: var(--display); font-size: clamp(2.4rem, 7vw, 4.6rem); line-height: 1; color: var(--ink); white-space: nowrap;
-    text-shadow: 0 4px 0 var(--deep), 4px 0 0 #151329, -4px 0 0 #151329, 0 -4px 0 #151329, 0 8px 0 #151329, 4px 8px 0 #151329, -4px 8px 0 #151329; }
-  & small { margin-top: 0.7rem; padding: 0.15rem 0.7rem; border-radius: 4px; background: #151329; color: #fff6dc; font-family: var(--display); font-size: 1.3rem; box-shadow: 0 3px 0 var(--deep); }
-  &[data-tier='1'] { --ink: var(--danger); --deep: var(--danger-deep); }
-  &[data-tier='2'] { --ink: var(--primary); --deep: var(--primary-deep); & b { font-size: clamp(2.8rem, 8vw, 5.4rem); } }
-}
-@keyframes seq-banner {
-  0% { scale: 0.2; rotate: -14deg; opacity: 0; animation-timing-function: cubic-bezier(0.2, 1.8, 0.4, 1); }
-  14% { scale: 1.18; rotate: 4deg; opacity: 1; }
-  24% { scale: 0.94; rotate: -2deg; }
-  32%, 72% { scale: 1; rotate: 0deg; translate: -50% -50%; opacity: 1; }
-  100% { scale: 0.9; translate: -50% -110%; opacity: 0; }
-}
-
 /* Raios atrás do espaço que acabou de acender. */
 .seq-rays { position: fixed; z-index: 57; width: var(--size); height: var(--size); translate: -50% -50%; pointer-events: none;
   background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--reward) 80%, transparent) 0deg 9deg, transparent 9deg 22.5deg);
@@ -410,4 +374,4 @@
   animation: seq-rays 1100ms steps(11) both; }
 @keyframes seq-rays { 0% { scale: 0.2; rotate: 0deg; opacity: 1; } 40% { scale: 1; opacity: 1; } 100% { scale: 1.15; rotate: 50deg; opacity: 0; } }
 
-:root[data-motion='reduced'] :is(.seq-pillar, .seq-flash, .seq-banner, .seq-rays) { display: none; }
+:root[data-motion='reduced'] :is(.seq-pillar, .seq-flash, .seq-rays) { display: none; }

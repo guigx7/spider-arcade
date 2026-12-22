@@ -1,27 +1,33 @@
 import { columnOffsets, jolt, liveLayout, toScreen } from '../animation/layout.ts'
 import { burst, floatText, webRing } from '../animation/particles.ts'
-import { sequenceBanner, sequencePillar, slotRays } from '../animation/sequenceFx.ts'
+import { screenFlash, sequencePillar, slotRays } from '../animation/sequenceFx.ts'
 import { currentPace, DUR, type FxCue } from '../animation/timeline.ts'
-import { CONSUMABLES } from '../modes/arcade/content.ts'
-import type { RoundEvent } from '../modes/arcade/types.ts'
+import type { RoundEvent, ScoreBreakdown } from '../modes/arcade/types.ts'
 import { useGame } from '../store/gameStore.ts'
 import { snapshotOf } from '../store/session.ts'
-import { useSettings } from '../store/settingsStore.ts'
-import { tallyLength, tallySteps, useTally } from '../store/tallyStore.ts'
-import { useBanner } from '../store/bannerStore.ts'
+import { isReduced, useSettings } from '../store/settingsStore.ts'
+import { useStage, type TitleAct } from '../store/stageStore.ts'
+import { CONSUMABLES } from '../modes/arcade/content.ts'
 import { useBoard } from '../store/boardStore.ts'
 import { kick } from '../animation/energy.ts'
 import { useUi } from '../store/uiStore.ts'
 import { THEMES } from '../themes/themes.ts'
 import { play, setMusicLayer } from './audio.ts'
 import type { Moment } from '../game/moments.ts'
-import { formatTime } from '../utils/format.ts'
+import { formatNumber, formatTime } from '../utils/format.ts'
 import { listen } from './bus.ts'
 
 /** Liga a linha do tempo a som, partículas e textos flutuantes. */
 
-let pending: ReturnType<typeof setTimeout>[] = []
-const later = (ms: number, fn: () => void) => { pending.push(setTimeout(fn, ms)) }
+const pending = new Set<ReturnType<typeof setTimeout>>()
+const later = (ms: number, fn: () => void) => {
+  const timer = setTimeout(() => { pending.delete(timer); fn() }, ms)
+  pending.add(timer)
+}
+const cancelPending = () => { pending.forEach(clearTimeout); pending.clear() }
+
+/** Letreiro na fila do palco. */
+const title = (act: Omit<TitleAct, 'kind'>) => { useStage.getState().push({ kind: 'title', ...act }) }
 
 const color = (name: string) => THEMES[useSettings.getState().theme].css[name] as string
 
@@ -35,7 +41,10 @@ function columnPoint(column: number): { x: number; y: number } {
   return toScreen((layout.columnX[column] ?? 0) + layout.cardW / 2, layout.columnY + depth + layout.cardH / 2)
 }
 
-function perform(event: RoundEvent, comboLevel: number): void {
+/** No Clássico a sequência vale sempre o mesmo: a conta é o próprio número, sem parcelas. */
+const plainCount = (total: number): ScoreBreakdown => ({ id: 'classic', kind: 'sequence', base: total, entries: [], flat: 0, add: 0, final: 1, total, coins: 0 })
+
+function perform(event: RoundEvent, comboLevel: number, bonus = 0): void {
   switch (event.type) {
     case 'move': {
       play('move')
@@ -62,15 +71,20 @@ function perform(event: RoundEvent, comboLevel: number): void {
         const top = toScreen(0, 0).y
         sequencePillar(p.x, top, p.y + layout.cardH * 0.6, layout.cardW * 1.25)
       }
-      // As faíscas acompanham a onda; quando as cartas decolam, clarão, letreiro e chuva de naipes.
+      // As faíscas acompanham a onda; quando as cartas decolam, clarão e chuva de naipes. O letreiro entra na fila.
       const leave = (13 * DUR.cheerStep + DUR.cheer * 0.5) * pace
       later(leave, () => {
         burst({ ...p, count: 46, colors, speed: 420, size: 10, life: 0.9 })
         burst({ ...p, count: 30, colors: [color('--reward'), '#fff6dc', color('--danger'), color('--primary')], speed: 520, size: 16, life: 1.4, gravity: 620, spread: Math.PI * 0.9, suits: true })
-        if (layout) {
-          const mid = toScreen(layout.width / 2, layout.columnY + layout.cardH * 0.9)
-          sequenceBanner(mid.x, mid.y, done, layout.slots.length)
-        }
+        const total = layout?.slots.length ?? 8
+        const last = done >= total, near = done === total - 1
+        screenFlash()
+        title({
+          text: last ? 'Mesa limpa!' : near ? 'Falta uma!' : 'Sequência!',
+          sub: `${done} de ${total}`,
+          tone: last ? 'primary' : near ? 'danger' : 'reward', ms: 1150,
+        })
+        if (bonus > 0) useStage.getState().push({ kind: 'count', event: { type: 'tally', column: event.column, suit: event.suit, breakdown: plainCount(bonus) } })
         kick(1.6)
       })
       const slot = layout?.slots[event.slot]
@@ -93,7 +107,6 @@ function perform(event: RoundEvent, comboLevel: number): void {
             jolt()
             kick(1.4)
             burst({ ...s, count: 30, colors, speed: 260, size: 8, life: 0.75 })
-            floatText(s.x, s.y + (layout.cardH * layout.slotScale) * 0.9, `${done} de ${layout.slots.length}`, color('--reward'), done >= layout.slots.length - 1 ? 34 : 26)
             useBoard.getState().patch({ lit: done })
           })
         }
@@ -114,7 +127,7 @@ function perform(event: RoundEvent, comboLevel: number): void {
       break
     }
     case 'tally': {
-      useTally.getState().show(event)
+      useStage.getState().push({ kind: 'count', event })
       break
     }
     case 'points': {
@@ -122,13 +135,16 @@ function perform(event: RoundEvent, comboLevel: number): void {
       if (breakdown.total <= 0) break
       const p = event.column === undefined ? { x: innerWidth / 2, y: innerHeight * 0.3 } : columnPoint(event.column)
       if (breakdown.kind === 'cascade') {
-        // A cascata fala com a mesa toda: o texto sai no meio, abaixo dos espaços de sequência.
-        const layout = liveLayout()
-        const mid = layout ? toScreen(layout.width / 2, layout.columnY + layout.cardH * 0.4) : p
-        play('combo', comboLevel + 2)
-        kick(1.2)
-        floatText(mid.x, mid.y, `Cascata +${breakdown.total}`, color('--reward'), 34)
-        burst({ ...p, count: 22, colors: [color('--reward'), color('--danger'), '#fff6dc'], speed: 300, size: 8, life: 0.7, gravity: 300 })
+        // A cascata fala com a mesa toda: ganha letreiro próprio, depois da conta.
+        title({ text: 'Cascata!', sub: `+${breakdown.total} pontos`, tone: 'danger', ms: 1150, onStart: () => { play('combo', comboLevel + 2); kick(1.2) } })
+        break
+      }
+      // O objetivo já diz quanto vale no letreiro dele.
+      if (breakdown.kind === 'objective') break
+      if (breakdown.kind === 'clear') {
+        const r = document.querySelector('.meter-score')?.getBoundingClientRect()
+        play('gain', comboLevel)
+        floatText(r ? r.left + r.width / 2 : p.x, r ? r.bottom + 30 : p.y, `Mesa limpa +${breakdown.total}`, color('--primary'), 24)
         break
       }
       const big = breakdown.total >= 100
@@ -152,13 +168,22 @@ function perform(event: RoundEvent, comboLevel: number): void {
       burst({ ...p, count: 34, colors: [color('--selected'), '#ffffff', color('--primary')], speed: 340, gravity: 0 })
       break
     }
-    case 'gained': play('reward'); useUi.getState().notify(`Poder novo: ${CONSUMABLES[event.id].name}`, 'reward'); break
-    case 'objective': play('reward'); useUi.getState().notify('Objetivo especial cumprido', 'reward'); break
-    case 'eligible':
-      play('milestone', 6)
-      useBanner.getState().show('Meta batida!', 'reward', 'Avance quando quiser, ou siga pontuando')
+    case 'gained':
+      useUi.getState().announce(`Poder novo: ${CONSUMABLES[event.id].name}`)
+      useStage.getState().push({ kind: 'power', id: event.id })
       break
-    case 'lifted': play('reward'); useUi.getState().notify('A maldição do Rei se quebrou', 'reward'); break
+    case 'objective':
+      useUi.getState().announce('Objetivo especial cumprido')
+      title({ text: 'Objetivo cumprido!', sub: '+50 pontos e 3 moedas', tone: 'primary', onStart: () => { play('reward'); kick(1.4) } })
+      break
+    case 'eligible':
+      useUi.getState().announce('Meta batida. Avance quando quiser, ou siga pontuando')
+      title({ text: 'Meta batida!', sub: 'Avance quando quiser, ou siga pontuando', ms: 1700, onStart: () => { play('milestone', 6); kick(2) } })
+      break
+    case 'lifted':
+      useUi.getState().announce('A maldição do Rei se quebrou')
+      title({ text: 'Maldição quebrada!', sub: 'As sequências voltam a render tudo', tone: 'select', onStart: () => { play('reward'); kick(1.4) } })
+      break
     case 'stash': play('move'); break
     case 'unstash': play('move'); kick(0.2); break
     case 'win': celebrate(); break
@@ -201,7 +226,7 @@ function moment(m: Moment): void {
       play('milestone', 6)
       kick(3)
       jolt()
-      useBanner.getState().show('Tudo à mostra!', 'select', 'Nenhuma carta escondida', true)
+      title({ text: 'Tudo à mostra!', tone: 'select', sub: 'Nenhuma carta escondida', big: true })
       // Todas as cartas da mesa dão um pulo em onda, coluna por coluna.
       document.querySelectorAll<HTMLElement>('.card[data-zone="column"] .card-body').forEach((body) => {
         const column = Number(body.parentElement?.dataset['column'] ?? 0)
@@ -237,12 +262,11 @@ function rhythmFx(rhythm: number, was: number): void {
   if (rhythm <= was) return
   if (rhythm >= 3) burst({ ...p, count: 3 + Math.min(10, rhythm), colors: [color('--reward'), color('--danger'), '#fff6dc'], speed: 120 + rhythm * 6, size: 5, life: 0.5, gravity: -140, angle: -Math.PI / 2, spread: Math.PI * 0.8 })
   if (RHYTHM_MARKS.includes(rhythm)) {
-    play('milestone', rhythm / 5)
-    kick(1.4)
-    const layout = liveLayout()
-    const q = layout ? toScreen(layout.width / 2, layout.columnY + layout.cardH * 0.9) : { x: innerWidth / 2, y: innerHeight * 0.4 }
-    floatText(q.x, q.y, `Ritmo ${rhythm}!`, color('--reward'), Math.min(64, 36 + rhythm))
-    burst({ ...q, count: 30, colors: [color('--reward'), color('--danger'), '#fff6dc'], speed: 380, size: 9, life: 0.8, gravity: 380 })
+    // O marco fala com a mesa toda: entra na fila do palco, sem cair em cima de outro letreiro.
+    title({
+      text: `Ritmo ${rhythm}!`, sub: `${rhythm} jogadas boas seguidas`, tone: 'danger', ms: 950,
+      onStart: () => { play('milestone', rhythm / 5); kick(1.4) },
+    })
   }
 }
 
@@ -260,11 +284,18 @@ function ghostFx(run: number, diff: number): void {
 
 /** Fogos curtos; a tela de resultado já pode ser usada durante eles. */
 function celebrate(): void {
-  play('win')
-  kick(4)
   const session = useGame.getState().session
   const boss = session?.kind === 'arcade' && session.config.boss !== null
-  useBanner.getState().show(session?.kind === 'arcade' ? (boss ? 'Chefe derrotado!' : 'Rodada vencida!') : 'Vitória!', 'reward', session?.kind === 'arcade' ? 'Meta batida' : undefined, true)
+  title({
+    text: session?.kind === 'arcade' ? (boss ? 'Chefe derrotado!' : 'Rodada vencida!') : 'Vitória!',
+    ...(session?.kind === 'arcade' ? { sub: `${formatNumber(session.run.lastRoundScore)} pontos na rodada` } : {}),
+    big: true, ms: 2100, onStart: fireworks,
+  })
+}
+
+function fireworks(): void {
+  play('win')
+  kick(4)
   const colors = [color('--reward'), color('--primary'), color('--selected'), color('--danger'), '#fff6dc']
   for (let i = 0; i < 9; i++) {
     later(i * 170, () => {
@@ -273,23 +304,40 @@ function celebrate(): void {
   }
 }
 
+/**
+ * Passa a linha do tempo para som, partículas e palco. Letreiros, conta e poder
+ * novo só entram na fila aqui: quem garante um de cada vez é o palco.
+ */
 function schedule(fx: readonly FxCue[]): void {
-  let gains = 0
-  let counted = 0
-  for (const { at, event } of fx) {
-    // Contas de sequências seguidas entram uma depois da outra.
-    if (event.type === 'tally') {
-      const start = Math.max(at, counted)
-      counted = start + tallyLength(tallySteps(event))
-      later(start, () => { perform(event, gains) })
-      continue
+  const stage = useStage.getState()
+  const winning = fx.some((cue) => cue.event.type === 'win')
+  const bonus = new Map<RoundEvent, number>()
+  const told = new Set<RoundEvent>()
+  let closed: RoundEvent | null = null
+  for (const { event } of fx) {
+    if (event.type === 'complete') closed = event
+    // Os pontos da sequência no Clássico também passam pela conta, logo depois do letreiro.
+    if (event.type === 'score' && event.delta >= 100 && closed) {
+      bonus.set(closed, event.delta)
+      told.add(event)
+      closed = null
+      if (!isReduced()) stage.hold(event.delta)
     }
-    // A festa da vitória e o aviso da meta esperam a conta acabar.
-    if (event.type === 'win' || event.type === 'eligible') { later(Math.max(at, counted), () => { perform(event, gains) }); continue }
+    // O placar espera a conta entregar os pontos, e o espaço de poder espera a carta.
+    if (event.type === 'tally' && !isReduced()) stage.hold(event.breakdown.total)
+    if (event.type === 'gained') stage.expect(event.id)
+  }
+  let gains = 0
+  for (const { at, event } of fx) {
+    if (told.has(event)) continue
+    // Vencer a rodada já diz que a meta foi batida.
+    if (event.type === 'eligible' && winning) continue
+    // A conta entra logo depois do letreiro da sequência.
+    if (event.type === 'tally') { later(at + 40, () => { perform(event, gains) }); continue }
     // Vários ganhos no mesmo lance sobem em escadinha em vez de empilhar.
-    const extra = (event.type === 'score' && event.delta > 0) || event.type === 'points' ? gains++ * 130 : 0
+    const extra = (event.type === 'score' && event.delta > 0) || (event.type === 'points' && event.breakdown.kind !== 'cascade') ? gains++ * 130 : 0
     const level = gains
-    later(at + extra, () => { perform(event, level) })
+    later(at + extra, () => { perform(event, level, bonus.get(event)) })
   }
 }
 
@@ -297,9 +345,12 @@ export function startFeedback(): () => void {
   const stop = listen((signal) => {
     switch (signal.type) {
       case 'timeline':
-        // Uma jogada rápida não engole a fanfarra da anterior; desfazer e recomeçar, sim.
-        if (signal.cause !== 'action') pending.forEach(clearTimeout)
-        pending = []
+        // Uma jogada rápida não engole a fanfarra da anterior, só a apressa; desfazer e recomeçar, sim.
+        if (signal.cause === 'action') useStage.getState().rush()
+        else {
+          cancelPending()
+          useStage.getState().clear()
+        }
         if (signal.cause === 'undo' || signal.cause === 'redo') play('undo')
         if (signal.cause === 'intro') {
           const steps = Math.min(27, Math.floor(signal.timeline.end / 60))
@@ -317,17 +368,26 @@ export function startFeedback(): () => void {
         })
         break
       case 'ghost': later(signal.at, () => { ghostFx(signal.run, signal.diff) }); break
-      case 'round-lost': later(350, () => { play('defeat'); useBanner.getState().show('Sem movimentos', 'danger', useGame.getState().session?.kind === 'arcade' ? 'Rodada perdida' : 'Fim de jogo', true) }); break
+      case 'round-won': later(signal.at, celebrate); break
+      case 'round-lost':
+        later(signal.at, () => {
+          title({ text: 'Sem movimentos', tone: 'danger', sub: useGame.getState().session?.kind === 'arcade' ? 'Rodada perdida' : 'Fim de jogo', big: true, ms: 2200, onStart: () => { play('defeat') } })
+        })
+        break
     }
   })
   // A trilha ganha camadas conforme as sequências acendem; fora da mesa, volta ao básico.
   const music = useBoard.subscribe((s, prev) => { if (s.lit !== prev.lit) setMusicLayer(Math.min(3, Math.floor(s.lit / 2))) })
-  const away = useGame.subscribe((s) => { if (!s.session) setMusicLayer(0) })
+  const away = useGame.subscribe((s, prev) => {
+    if (s.session || !prev.session) return
+    setMusicLayer(0)
+    cancelPending()
+    useStage.getState().clear()
+  })
   return () => {
     music()
     away()
     stop()
-    pending.forEach(clearTimeout)
-    pending = []
+    cancelPending()
   }
 }
