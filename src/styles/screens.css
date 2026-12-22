@@ -247,6 +247,9 @@ kbd { font-family: var(--ui); font-weight: 700; font-size: 0.9rem; padding: 0.15
   .daily { grid-template-columns: 1fr; }
   .track { grid-template-columns: repeat(3, 1fr); }
 }
+/* Entre o celular e a tela larga, o logo precisa caber na própria coluna. */
+@media (min-width: 861px) and (max-width: 1180px) { .logo { --px: 4px; } }
+@media (min-width: 861px) and (max-width: 940px) { .menu .logo { --px: 3px; } }
 @media (max-width: 470px) { .logo { --px: 3px; } }
 @media (max-height: 760px) and (min-width: 861px) { .logo { --px: 4px; } }
 @media (max-width: 560px) {

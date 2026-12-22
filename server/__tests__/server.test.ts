@@ -187,6 +187,12 @@ describe('Google', () => {
   }
   const back = async (b: ReturnType<typeof browser>, state: string) => (await b.go(`auth/google/callback?code=abc&state=${state}`)).headers.get('location')
 
+  it('quem começa por outro endereço vai primeiro para o principal', async () => {
+    const reply = await browser().go('auth/google', { headers: { host: 'antigo.test' } })
+    expect(reply.headers.get('location')).toBe(`${SITE}/api/auth/google`)
+    expect(reply.headers.getSetCookie()).toHaveLength(0)
+  })
+
   it('cria conta, entra de novo e junta com a do mesmo e-mail', async () => {
     const b = browser()
     expect(await back(b, await start(b, { sub: 'g1', email: 'gil@teste.com', given_name: 'Gil' }))).toBe(`${SITE}/?conta=nova`)

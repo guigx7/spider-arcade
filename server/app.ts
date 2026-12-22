@@ -183,6 +183,9 @@ export function createApp(env: Env): (request: Request) => Promise<Response> {
   const googleStart = async (request: Request): Promise<Response> => {
     if (!env.google) throw new Oops(503, 'A entrada com o Google ainda não está ligada.')
     const link = new URL(request.url).searchParams.get('ligar') === '1'
+    // O Google devolve sempre para o endereço principal: quem começou em outro vai para lá antes, senão o cookie não volta junto.
+    const host = request.headers.get('host')
+    if (host && host !== new URL(site).host) return new Response(null, { status: 302, headers: { location: `${site}/api/auth/google${link ? '?ligar=1' : ''}`, 'cache-control': 'no-store' } })
     const [state, verifier, nonce] = [newToken(), newToken(), newToken()]
     const to = new URL('https://accounts.google.com/o/oauth2/v2/auth')
     to.search = new URLSearchParams({
