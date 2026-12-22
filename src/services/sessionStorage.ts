@@ -9,7 +9,7 @@ import type { ArcadeRun, RoundAction } from '../modes/arcade/types.ts'
 import { classicMode } from '../modes/classic.ts'
 import { dailyConfig, isDateKey } from '../modes/daily.ts'
 import type { Session, SessionKind } from '../store/session.ts'
-import { isRecord, load, remove, save } from './storage.ts'
+import { isRecord, load, loadGuest, remove, removeGuest, save, storageOwner } from './storage.ts'
 
 /**
  * O save guarda só seed + log de ações + cursor. Restaurar é reaplicar o log
@@ -31,6 +31,89 @@ interface SavedLog {
   readonly splits?: readonly number[]
 }
 
+export const KINDS: readonly SessionKind[] = ['classic', 'daily', 'arcade']
+/** O jogo salvo como fica gravado: é isto que viaja entre aparelhos. */
+export type SavedGame = Readonly<Record<string, unknown>>
+export interface Device { readonly name: string; readonly kind: 'pc' | 'cel' }
+
+/** Situação de cada modo com o servidor. Só existe com uma conta aberta. */
+interface SyncMark {
+  /** Última revisão do servidor que este aparelho conhece. */
+  readonly rev: number
+  /** Mudou aqui e ainda não foi enviado. */
+  readonly dirty: boolean
+  /** Partida que saiu do save (acabou ou foi trocada), para avisar os outros aparelhos. */
+  readonly gone?: string | undefined
+  /** Aparelho de onde veio, enquanto nada for jogado aqui. */
+  readonly from?: Device | undefined
+}
+const CLEAN: SyncMark = { rev: 0, dirty: false }
+export function syncMark(kind: SessionKind): SyncMark {
+  const raw = load('sync')
+  const mark = isRecord(raw) ? raw[kind] : null
+  return isRecord(mark) && typeof mark['rev'] === 'number' ? (mark as unknown as SyncMark) : CLEAN
+}
+export function setSyncMark(kind: SessionKind, mark: SyncMark): void {
+  const raw = load('sync')
+  save('sync', { ...(isRecord(raw) ? raw : {}), [kind]: mark })
+}
+export const sessionOrigin = (kind: SessionKind): Device | null => syncMark(kind).from ?? null
+
+type Listener = (kind: SessionKind) => void
+const listeners = new Set<Listener>()
+/** Avisa quando um jogo salvo muda de verdade (o relógio andando não conta). */
+export function onSessionChange(fn: Listener): () => void {
+  listeners.add(fn)
+  return () => { listeners.delete(fn) }
+}
+
+export function savedGame(kind: SessionKind): SavedGame | null {
+  const raw = load(keyFor(kind))
+  return isRecord(raw) ? raw : null
+}
+export const guestGame = (kind: SessionKind): SavedGame | null => {
+  const raw = loadGuest(keyFor(kind))
+  if (!isRecord(raw)) return null
+  // Só vale o que dá para abrir: uma partida ilegível não é progresso.
+  const readable = kind === 'arcade' ? readRun(raw['run']) : readSavedGame(kind, raw)
+  return raw['v'] === versionOf(kind) && readable ? raw : null
+}
+export const forgetGuestGame = (kind: SessionKind): void => { removeGuest(keyFor(kind)) }
+
+/** O id da partida: o mesmo com que ela será registrada quando acabar. */
+export function gameIdOf(game: SavedGame | null): string {
+  if (!game) return ''
+  const run = game['run']
+  if (isRecord(run)) return `${String(run['id'])}${run['endless'] === true ? '+' : ''}`
+  const log = game['log']
+  return isRecord(log) ? String(log['id']) : ''
+}
+
+/** O que importa numa partida, sem os relógios. */
+export function signatureOf(game: SavedGame | null): string {
+  if (!game) return ''
+  const log = isRecord(game['log']) ? { ...game['log'], elapsed: 0 } : null
+  return JSON.stringify({ ...game, savedAt: 0, log })
+}
+
+function write(kind: SessionKind, game: SavedGame | null): void {
+  const before = storageOwner() ? savedGame(kind) : null
+  if (game) save(keyFor(kind), game)
+  else remove(keyFor(kind))
+  if (!storageOwner() || signatureOf(before) === signatureOf(game)) return
+  setSyncMark(kind, { rev: syncMark(kind).rev, dirty: true, gone: game ? undefined : gameIdOf(before) })
+  listeners.forEach((fn) => { fn(kind) })
+}
+
+/** Guarda a partida que veio do servidor (ou apaga, se lá ela já acabou). */
+export function adoptGame(kind: SessionKind, game: SavedGame | null, rev: number, from: Device | null): void {
+  if (game) save(keyFor(kind), game)
+  else remove(keyFor(kind))
+  setSyncMark(kind, { rev, dirty: false, from: game ? (from ?? undefined) : undefined })
+}
+/** Traz para a conta uma partida aberta de quem jogava sem ela. */
+export const importGame = (kind: SessionKind, game: SavedGame): void => { write(kind, game) }
+
 export interface SavedHeader { readonly kind: SessionKind; readonly savedAt: number }
 
 export function saveSession(session: Session, elapsed: number): void {
@@ -40,9 +123,9 @@ export function saveSession(session: Session, elapsed: number): void {
   }
   const head = { v: versionOf(session.kind), kind: session.kind, savedAt: Date.now() }
   switch (session.kind) {
-    case 'classic': save(keyFor('classic'), { ...head, config: session.config, log }); break
-    case 'daily': save(keyFor('daily'), { ...head, date: session.date, log }); break
-    case 'arcade': save(keyFor('arcade'), { ...head, run: session.run, log: session.run.phase === 'round' ? log : null, spent: session.spent }); break
+    case 'classic': write('classic', { ...head, config: session.config, log }); break
+    case 'daily': write('daily', { ...head, date: session.date, log }); break
+    case 'arcade': write('arcade', { ...head, run: session.run, log: session.run.phase === 'round' ? log : null, spent: session.spent }); break
   }
 }
 
@@ -57,10 +140,9 @@ export function retireLegacyArcade(): boolean {
   return typeof raw['v'] === 'number'
 }
 
-export const clearSession = (kind: SessionKind): void => { remove(keyFor(kind)) }
+export const clearSession = (kind: SessionKind): void => { if (savedGame(kind)) write(kind, null) }
 
-function readEnvelope(kind: SessionKind): Record<string, unknown> | null {
-  const raw = load(keyFor(kind))
+function readEnvelope(kind: SessionKind, raw: unknown = load(keyFor(kind))): Record<string, unknown> | null {
   return isRecord(raw) && raw['v'] === versionOf(kind) && raw['kind'] === kind ? raw : null
 }
 
@@ -84,8 +166,11 @@ function isAction(a: unknown): boolean {
 
 export interface Restored { readonly session: Session; readonly elapsed: number }
 
-export function loadSession(kind: SessionKind): Restored | null {
-  const raw = readEnvelope(kind)
+export const loadSession = (kind: SessionKind): Restored | null => readSavedGame(kind)
+
+/** Refaz uma partida a partir do que foi gravado: a deste aparelho ou a que veio de outro. */
+export function readSavedGame(kind: SessionKind, game?: SavedGame): Restored | null {
+  const raw = readEnvelope(kind, game)
   const log = raw && readLog(raw['log'])
   if (!raw || !log) return null
   const meta = { id: log.id, hints: log.hints, undos: log.undos, status: 'playing' as const, splits: log.splits ?? [] }
@@ -152,8 +237,7 @@ export function loadRun(): ArcadeRun | null {
 
 /** Sessões continuáveis, da mais recente para a mais antiga. */
 export function savedSessions(today: string): SavedHeader[] {
-  const kinds: SessionKind[] = ['classic', 'daily', 'arcade']
-  return kinds.flatMap((kind) => {
+  return KINDS.flatMap((kind) => {
     const raw = readEnvelope(kind)
     if (!raw || typeof raw['savedAt'] !== 'number') return []
     // O desafio de ontem não vale mais para o recorde: deixa de ser oferecido.

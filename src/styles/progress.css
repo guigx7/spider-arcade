@@ -30,60 +30,9 @@
   &[data-on] { opacity: 1; animation: rise-in 360ms ease-out; }
 }
 
-/* Barra de experiência: enche do ponto de antes ao de agora. */
-.xp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.7rem; max-width: 26rem; margin: 1rem auto 0; opacity: 0; transition: opacity 250ms;
-  &[data-on] { opacity: 1; }
-  & .xp-level { font-family: var(--display); font-size: 1.05rem; color: var(--selected); }
-  & .xp-gain { font-family: var(--display); font-size: 1rem; color: var(--primary); }
-  & .xp-bar { position: relative; height: 12px; border-radius: 6px; background: rgb(0 0 0 / 0.35); border: 2px solid var(--line); overflow: hidden;
-    & i { position: absolute; inset: 0; transform-origin: 0 50%; scale: var(--from) 1; background: repeating-linear-gradient(90deg, var(--primary) 0 10px, color-mix(in srgb, var(--primary) 70%, black) 10px 12px); }
-  }
-  &[data-on] .xp-bar i { scale: var(--to) 1; transition: scale 1.1s steps(12) 150ms; }
-}
-
-/* Subiu de nível: o baralho ganho vira na frente do jogador. */
-.level-up { display: grid; justify-items: center; gap: 0.6rem; margin-top: 0.9rem; opacity: 0; perspective: 700px;
-  & b { font-family: var(--display); font-size: 1.8rem; color: var(--reward); text-shadow: 0 3px 0 rgb(0 0 0 / 0.4); }
-  &[data-on] { opacity: 1; & b { animation: stamp-slam 520ms cubic-bezier(0.2, 1.6, 0.4, 1); } }
-  & .unlock-card { display: grid; justify-items: center; gap: 0.4rem; & small { font-weight: 700; color: var(--reward); } }
-  & .flipper { position: relative; display: block; width: 76px; aspect-ratio: 51 / 71; transform-style: preserve-3d;
-    & img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; backface-visibility: hidden; border-radius: 6px; box-shadow: 0 6px 0 rgb(0 0 0 / 0.35); }
-    & .front { rotate: y 180deg; }
-  }
-  &[data-on] .flipper { animation: unlock-flip 1.1s cubic-bezier(0.3, 1.3, 0.5, 1) 250ms both; }
-}
-@keyframes unlock-flip { from { rotate: y 0deg; translate: 0 30px; scale: 0.6; } 60% { scale: 1.15; } to { rotate: y 180deg; translate: 0 0; scale: 1; } }
-
-.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.9rem; opacity: 0;
-  &[data-on] { opacity: 1; & li { animation: badge-pop 420ms cubic-bezier(0.3, 1.7, 0.5, 1) calc(var(--i) * 120ms) both; } }
-  & li { display: grid; grid-template-columns: auto 1fr; column-gap: 0.45rem; align-items: center; padding: 0.35rem 0.7rem; border-radius: 8px; text-align: left;
-    background: color-mix(in srgb, var(--reward) 14%, var(--panel)); border: 2px solid var(--reward); }
-  & svg { grid-row: span 2; width: 18px; color: var(--reward); }
-  & b { font-size: 0.9rem; } & small { font-size: 0.75rem; color: var(--muted); }
-}
 @keyframes badge-pop { from { scale: 0.3; rotate: -8deg; opacity: 0; } }
 
-/* Selo de conquista que desce do topo no meio da partida. */
-.achievement-toast { position: fixed; z-index: 120; left: 50%; top: 14px; translate: -50% 0; display: grid; grid-template-columns: auto 1fr; column-gap: 0.7rem; align-items: center;
-  padding: 0.55rem 1.1rem 0.6rem 0.8rem; border-radius: 10px; background: var(--panel); border: 3px solid var(--reward); pointer-events: none;
-  box-shadow: 0 6px 0 rgb(0 0 0 / 0.4), 0 0 0 3px rgb(0 0 0 / 0.5);
-  animation: toast-drop 520ms cubic-bezier(0.25, 1.7, 0.45, 1), toast-up 360ms ease-in 2.5s forwards;
-  & svg { grid-row: span 2; width: 30px; color: var(--reward); animation: star-shine 1.2s steps(1) infinite; }
-  & small { font-size: 0.72rem; color: var(--reward); font-weight: 700; }
-  & b { font-family: var(--display); font-size: 1.15rem; line-height: 1.1; }
-  & span { grid-column: 2; font-size: 0.8rem; color: var(--muted); }
-}
-@keyframes toast-drop { from { translate: -50% -140%; rotate: -6deg; } }
-@keyframes toast-up { to { translate: -50% -160%; opacity: 0; } }
-
-/* Baralho ainda trancado nas configurações. */
-.deck-locked { position: relative; cursor: not-allowed;
-  & img { filter: grayscale(1) brightness(0.45); }
-  & .deck-lock { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2px; font-size: 0.75rem; font-weight: 700; color: var(--reward); text-shadow: 0 2px 0 #000; & svg { width: 18px; } }
-}
-
-:root[data-motion='reduced'] :is(.victory, .stars, .level-up, .badges, .achievement-toast, .streak-line) :is(*, *::before) { animation: none !important; transition: none !important; }
-:root[data-motion='reduced'] .achievement-toast { animation: toast-up 300ms ease-in 2.6s forwards !important; }
+:root[data-motion='reduced'] :is(.victory, .stars, .streak-line) :is(*, *::before) { animation: none !important; transition: none !important; }
 .setting-note { margin-top: 0.6rem; font-size: 0.85rem; color: var(--muted); }
 
 /* A vitória do Clássico tem muita coisa: tudo mais justo para caber sem rolar. */
@@ -92,12 +41,6 @@
   & .final-score { font-size: 3.1rem; }
   & > .facts { margin: 0.6rem 0 0.4rem; }
   & .stars { margin: 0.3rem 0 0.5rem; & .star { font-size: 2.4rem; } }
-  & .xp { margin-top: 0.6rem; }
-  & .level-up { grid-template-columns: auto auto; align-items: center; justify-content: center; column-gap: 1rem; margin-top: 0.6rem;
-    & .flipper { width: 54px; }
-    & .unlock-card { grid-template-columns: auto auto; align-items: center; column-gap: 0.6rem; text-align: left; }
-  }
-  & .badges { margin-top: 0.6rem; gap: 0.35rem; & li { padding: 0.25rem 0.6rem; grid-template-columns: auto auto; } & small { display: none; } & svg { grid-row: auto; width: 14px; } }
   & .stack { margin-top: 0.9rem; }
 }
 @media (max-height: 760px) { .dialog.victory { & .final-score { font-size: 2.5rem; } & .stars .star { font-size: 2rem; } & .stars small { font-size: 0.7rem; } } }

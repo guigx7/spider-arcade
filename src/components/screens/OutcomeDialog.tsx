@@ -6,6 +6,7 @@ import { Button } from '../ui/Button'
 import { DealerPerch } from '../game/BossPortrait'
 import { Dialog } from '../ui/Dialog'
 import { EventDialog, RewardDialog, RunSummary, ShopDialog } from './ShopDialog'
+import { XpSummary } from '../account/XpSummary'
 import { Headline, VictoryDialog } from './VictoryDialog'
 
 export function OutcomeDialog({ session, outcome, onQuit }: { session: Session; outcome: Outcome; onQuit: () => void }) {
@@ -18,7 +19,7 @@ export function OutcomeDialog({ session, outcome, onQuit }: { session: Session; 
     case 'reward': return <RewardDialog run={run} onQuit={onQuit} />
     case 'shop': return <ShopDialog run={run} onQuit={onQuit} />
     case 'event': return <EventDialog run={run} onQuit={onQuit} />
-    case 'summary': return <RunSummary run={run} best={outcome.best} previousBest={outcome.previousBest} stuck={outcome.stuck} onQuit={onQuit} />
+    case 'summary': return <RunSummary run={run} best={outcome.best} previousBest={outcome.previousBest} award={outcome.award} stuck={outcome.stuck} onQuit={onQuit} />
     case 'round': return null
   }
 }
@@ -43,6 +44,7 @@ function StuckEnd({ session, outcome, onQuit }: { session: Session; outcome: Ext
         <div><dt>Pontos</dt><dd>{formatNumber(result.score)}</dd></div>
         <div><dt>Tempo</dt><dd>{formatTime(result.time)}</dd></div>
       </dl>
+      <XpSummary award={outcome.award} />
       <div className="stack">
         <Button tone="primary" size="lg" data-autofocus onClick={again}>{session.kind === 'daily' ? 'Tentar de novo' : 'Nova partida'}</Button>
         <Button onClick={onQuit}>Menu</Button>

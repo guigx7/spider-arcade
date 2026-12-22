@@ -3,7 +3,7 @@ import { readMoments, suitedRun } from '../moments.ts'
 import { moveCards } from '../rules.ts'
 import type { CoreEvent, TableState } from '../types.ts'
 import { cards, table } from './helpers.ts'
-import { decksBetween, levelOf, starsFor, winAchievements, xpToNext } from '../../modes/progress.ts'
+import { levelOf, starsFor, xpToNext } from '../../modes/progress.ts'
 
 const FILL = '5h'
 
@@ -59,16 +59,8 @@ describe('progresso', () => {
     expect(levelOf(xpToNext(1) + xpToNext(2) + 10)).toEqual({ level: 3, into: 10, need: xpToNext(3) })
   })
 
-  it('libera baralhos entre dois níveis', () => {
-    expect(decksBetween(1, 3)).toEqual(expect.arrayContaining(['abissal', 'floresta']))
-    expect(decksBetween(3, 4)).toEqual([])
-  })
-
-  it('dá as estrelas pelas metas e as conquistas da vitória', () => {
+  it('dá as estrelas pelas metas', () => {
     expect(starsFor(1, 60_000, 90).map((s) => s.earned)).toEqual([true, true, true])
     expect(starsFor(4, 60 * 60_000, 900).map((s) => s.earned)).toEqual([true, false, false])
-    const list = winAchievements({ suits: 4, time: 4 * 60_000, moves: 200, hints: 0, undos: 2, stars: 3, record: false, dailyStreak: 7 })
-    expect(list).toEqual(expect.arrayContaining(['first-win', 'four-suits', 'no-hint', 'three-stars', 'lightning', 'daily-three', 'daily-seven']))
-    expect(list).not.toContain('no-undo')
   })
 })

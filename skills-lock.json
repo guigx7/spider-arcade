@@ -1,0 +1,61 @@
+{
+  "skills": {
+    "agent-email-inbox": {
+      "commit": "d662bf09883db8d38bfe3c1edd6ea15aca842fc1",
+      "computedHash": "4d2edf2930df3e274d04923ac18261be5d2a36839ef67823b6fa6e1a30575e1d",
+      "installMode": "copy",
+      "skillPath": "skills/agent-email-inbox/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "email-best-practices": {
+      "commit": "d662bf09883db8d38bfe3c1edd6ea15aca842fc1",
+      "computedHash": "9618340453f52b03987949227de251a953af1d47bf505975fce1f55032fb3451",
+      "installMode": "copy",
+      "skillPath": "skills/email-best-practices/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "react-email": {
+      "commit": "d662bf09883db8d38bfe3c1edd6ea15aca842fc1",
+      "computedHash": "51cb2479b8c98641bfd1e69e2260f53f5fad251ed2d8e7a0c3138e8899b3d4b3",
+      "installMode": "copy",
+      "skillPath": "skills/react-email/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "resend": {
+      "commit": "d662bf09883db8d38bfe3c1edd6ea15aca842fc1",
+      "computedHash": "3358057bbed44af84b00fecfe644252d4c3b880b88d524dc0cb1ac2d38bd6a65",
+      "installMode": "copy",
+      "skillPath": "skills/resend/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "resend-cli": {
+      "commit": "d662bf09883db8d38bfe3c1edd6ea15aca842fc1",
+      "computedHash": "114e4761a25733f451f433972e624e395dc5db2b3b01b3b8af940ffc3ac8f59e",
+      "installMode": "copy",
+      "skillPath": "skills/resend-cli/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "supabase": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "2fbff32fd63b7d31585cacf0ed43e5bf8d05dd20d6c0c751d256cb967a00eec1",
+      "installMode": "copy",
+      "skillPath": "skills/supabase/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
+    },
+    "supabase-postgres-best-practices": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505",
+      "installMode": "copy",
+      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

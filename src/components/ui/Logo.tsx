@@ -45,3 +45,13 @@ export function LogoLine() {
     </span>
   )
 }
+
+/** A marca parada, para telas onde outra aranha já é a estrela. */
+export function LogoStill() {
+  const theme = useSettings((s) => s.theme)
+  return (
+    <span className="logo logo-still">
+      {LOGO.map((p, i) => <img key={p.id} style={box(p, i)} src={p.letter ? letterUrl(theme, p.letter, p.row) : spiderUrl(theme, 'rest')} alt="" draggable={false} />)}
+    </span>
+  )
+}

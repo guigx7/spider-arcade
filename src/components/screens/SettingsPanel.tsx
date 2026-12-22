@@ -1,7 +1,5 @@
 import { appVersion } from '../../utils/version'
 import { DECKS, type DeckId } from '../../art/cardArt'
-import { DECK_LEVEL, deckOpen, levelOf, PROGRESSION } from '../../modes/progress'
-import { useProgress } from '../../store/progressStore'
 import { faceUrl, backUrl } from '../../art/sprites'
 import { install, needsManualInstall, useCanInstall } from '../../services/install'
 import { SPEEDS, useSettings } from '../../store/settingsStore'
@@ -14,7 +12,6 @@ import { PixelIcon } from '../ui/PixelIcon'
 
 export function SettingsPanel() {
   const s = useSettings()
-  const level = levelOf(useProgress((p) => p.xp)).level
   const fullscreen = useFullscreen()
   const installable = useCanInstall()
   const set = s.update
@@ -40,24 +37,18 @@ export function SettingsPanel() {
         <fieldset className="setting setting-stack">
           <legend>Baralho</legend>
           <div className="theme-grid deck-grid">
-            {(Object.keys(DECKS) as DeckId[]).map((id) => {
-              // O baralho em uso nunca tranca, mesmo se veio de antes dos níveis.
-              const open = deckOpen(id, level) || s.deck === id
-              return (
-              <label key={id} className={open ? 'theme' : 'theme deck-locked'} style={{ '--swatch': 'var(--table)', '--swatch-line': 'var(--primary)' } as React.CSSProperties}>
-                <input type="radio" name="deck" checked={s.deck === id} disabled={!open} onChange={() => { unlockAudio(); play('flip'); set({ deck: id }) }} />
+            {(Object.keys(DECKS) as DeckId[]).map((id) => (
+              <label key={id} className="theme" style={{ '--swatch': 'var(--table)', '--swatch-line': 'var(--primary)' } as React.CSSProperties}>
+                <input type="radio" name="deck" checked={s.deck === id} onChange={() => { unlockAudio(); play('flip'); set({ deck: id }) }} />
                 <span className="theme-art" aria-hidden="true">
                   <img src={backUrl(s.theme, id)} alt="" />
                   <img src={faceUrl('hearts', 12, false, id)} alt="" />
                   <img src={faceUrl('spades', 1, false, id)} alt="" />
                 </span>
-                {!open && <span className="deck-lock"><PixelIcon name="lock" />Nível {DECK_LEVEL[id]}</span>}
                 {DECKS[id].name}
               </label>
-              )
-            })}
+            ))}
           </div>
-          {PROGRESSION && <p className="setting-note">Nível {level}. Vença partidas para ganhar experiência e liberar baralhos.</p>}
         </fieldset>
       </section>
       <section className="panel">

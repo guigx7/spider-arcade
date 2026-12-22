@@ -1,7 +1,6 @@
-import type { DeckId } from '../art/cardArt.ts'
 import type { SuitCount } from '../game/types.ts'
 
-/** Estrelas, experiência, níveis e conquistas: tudo puro, a store só guarda. */
+/** Estrelas, experiência e níveis: tudo puro. Quem soma é o ledger. */
 
 /** Metas de tempo (ms) e movimentos para as estrelas de cada dificuldade. */
 export const PAR: Record<SuitCount, { readonly time: number; readonly moves: number }> = {
@@ -24,6 +23,8 @@ export function starsFor(suits: SuitCount, time: number, moves: number): readonl
 export const XP_WIN: Record<SuitCount, number> = { 1: 100, 2: 180, 4: 300 }
 export const XP_STAR = 40
 export const XP_ARCADE_ROUND = 70
+/** Cada sequência fechada numa partida sem vitória. */
+export const XP_RUN = 10
 
 /** Experiência que falta do nível n para o n+1. */
 export const xpToNext = (level: number): number => 250 + 100 * (level - 1)
@@ -40,63 +41,12 @@ export function levelOf(xp: number): Level {
   return { level, into: rest, need: xpToNext(level) }
 }
 
-/** Baralhos que se ganham subindo de nível; os demais vêm liberados. */
-/**
- * Níveis, experiência e conquistas ficam desligados até o jogo ter backend:
- * a lógica continua aqui, mas nada disso aparece nem tranca baralho.
- */
-export const PROGRESSION = false
+/** Extra por vencer o desafio do dia pela primeira vez. */
+export const XP_DAILY = 50
 
-export const DECK_LEVEL: Partial<Record<DeckId, number>> = { abissal: 2, floresta: 3, celeste: 5, relogio: 7 }
-
-export const deckOpen = (deck: DeckId, level: number): boolean => !PROGRESSION || level >= (DECK_LEVEL[deck] ?? 1)
-
-export function decksBetween(from: number, to: number): DeckId[] {
-  return (Object.entries(DECK_LEVEL) as [DeckId, number][]).filter(([, l]) => l > from && l <= to).map(([d]) => d)
-}
-
-export type AchievementId =
-  | 'first-win' | 'two-suits' | 'four-suits' | 'no-undo' | 'no-hint' | 'three-stars' | 'lightning'
-  | 'free-three' | 'all-revealed' | 'trance' | 'suited-ten' | 'daily-three' | 'daily-seven' | 'record'
-
-export const ACHIEVEMENTS: Record<AchievementId, { readonly name: string; readonly text: string }> = {
-  'first-win': { name: 'Primeira teia', text: 'Vencer uma partida' },
-  'two-suits': { name: 'Dois naipes', text: 'Vencer com 2 naipes' },
-  'four-suits': { name: 'Mestre aranha', text: 'Vencer com 4 naipes' },
-  'no-undo': { name: 'Sem volta', text: 'Vencer sem desfazer' },
-  'no-hint': { name: 'Por conta própria', text: 'Vencer sem dicas' },
-  'three-stars': { name: 'Três estrelas', text: 'Ganhar as 3 estrelas numa partida' },
-  lightning: { name: 'Relâmpago', text: 'Vencer em menos de 5 minutos' },
-  'free-three': { name: 'Espaço de sobra', text: 'Liberar 3 colunas numa partida' },
-  'all-revealed': { name: 'Nada escondido', text: 'Deixar todas as cartas à mostra' },
-  trance: { name: 'Em transe', text: 'Chegar a ritmo 15' },
-  'suited-ten': { name: 'Naipe em ordem', text: 'Juntar 10 cartas do mesmo naipe com 2 ou 4 naipes' },
-  'daily-three': { name: 'Três dias', text: 'Vencer o desafio 3 dias seguidos' },
-  'daily-seven': { name: 'Semana cheia', text: 'Vencer o desafio 7 dias seguidos' },
-  record: { name: 'Novo recorde', text: 'Bater seu recorde de pontos' },
-}
-
-export interface WinFacts {
-  readonly suits: SuitCount
-  readonly time: number
-  readonly moves: number
-  readonly hints: number
-  readonly undos: number
-  readonly stars: number
-  readonly record: boolean
-  readonly dailyStreak: number | null
-}
-
-export function winAchievements(f: WinFacts): AchievementId[] {
-  const list: AchievementId[] = ['first-win']
-  if (f.suits === 2) list.push('two-suits')
-  if (f.suits === 4) list.push('four-suits')
-  if (f.undos === 0) list.push('no-undo')
-  if (f.hints === 0) list.push('no-hint')
-  if (f.stars === 3) list.push('three-stars')
-  if (f.time < 5 * 60_000) list.push('lightning')
-  if (f.record) list.push('record')
-  if ((f.dailyStreak ?? 0) >= 3) list.push('daily-three')
-  if ((f.dailyStreak ?? 0) >= 7) list.push('daily-seven')
-  return list
+/** Experiência total para chegar ao nível n. */
+export const xpAt = (level: number): number => {
+  let sum = 0
+  for (let l = 1; l < level; l++) sum += xpToNext(l)
+  return sum
 }

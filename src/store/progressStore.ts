@@ -1,54 +1,71 @@
 import { create } from 'zustand'
-import { ACHIEVEMENTS, decksBetween, levelOf, type AchievementId } from '../modes/progress.ts'
-import type { DeckId } from '../art/cardArt.ts'
-import { isRecord, load, save } from '../services/storage.ts'
+import type { AchievementId } from '../modes/achievements.ts'
+import { applyMatch, grant, readProgress, withRhythm, type Award, type Ledger, type Match, type Records } from '../modes/ledger.ts'
+import { levelOf } from '../modes/progress.ts'
+import { load, save } from '../services/storage.ts'
+import { sendClaims, sendMatch, sendRhythm } from './outbox.ts'
+import { statsNow, useStats } from './statsStore.ts'
 
-/** O que uma partida rendeu: a tela de vitória anima de `before` até `after`. */
-export interface Award {
-  readonly gained: number
-  readonly before: number
-  readonly after: number
-  readonly decks: readonly DeckId[]
-  readonly achievements: readonly AchievementId[]
-}
+export type { Award } from '../modes/ledger.ts'
 
-interface ProgressStore {
-  readonly xp: number
-  readonly achievements: readonly AchievementId[]
-  /** Conquistas recém-ganhas esperando o selo aparecer. */
+type Progress = Omit<Ledger, 'stats'>
+
+interface ProgressStore extends Progress {
+  /** Conquistas recém-ganhas esperando o aviso aparecer. */
   readonly queue: readonly AchievementId[]
-  award(xp: number, achievements?: readonly AchievementId[]): Award
-  /** Conquista no meio da partida: entra na fila do selo na hora. */
-  unlock(id: AchievementId): void
+  /** Soma uma partida encerrada e põe na fila de envio. */
+  record(match: Match): { readonly records: Records; readonly award: Award }
+  /** Conquista no meio da partida: entra na fila do aviso na hora. */
+  unlock(...ids: readonly AchievementId[]): void
+  noteRhythm(rhythm: number): void
   shift(): void
+  reload(): void
 }
 
-function restore(): { xp: number; achievements: AchievementId[] } {
-  const raw = load('progress')
-  if (!isRecord(raw)) return { xp: 0, achievements: [] }
-  const xp = typeof raw['xp'] === 'number' && Number.isFinite(raw['xp']) && raw['xp'] >= 0 ? raw['xp'] : 0
-  const list = Array.isArray(raw['achievements']) ? raw['achievements'] : []
-  return { xp, achievements: list.filter((a): a is AchievementId => typeof a === 'string' && Object.hasOwn(ACHIEVEMENTS, a)) }
-}
+const pick = ({ xp, achievements, activity, bosses, recent, best, extra }: Progress): Progress => ({ xp, achievements, activity, bosses, recent, best, extra })
+const restore = (): Progress => readProgress(load('progress'), statsNow())
 
 export const useProgress = create<ProgressStore>()((set, get) => ({
   ...restore(),
   queue: [],
-  award(xp, list = []) {
-    const { xp: before, achievements } = get()
-    const fresh = [...new Set(list)].filter((a) => !achievements.includes(a))
-    const after = before + Math.max(0, Math.round(xp))
-    set({ xp: after, achievements: [...achievements, ...fresh] })
-    return { gained: after - before, before, after, decks: decksBetween(levelOf(before).level, levelOf(after).level), achievements: fresh }
+  record(match) {
+    const { ledger, records, award } = applyMatch(ledgerNow(), match)
+    setLedger(ledger)
+    if (award.achievements.length > 0) set((s) => ({ queue: [...s.queue, ...award.achievements] }))
+    sendMatch(match)
+    return { records, award }
   },
-  unlock(id) {
-    const { achievements, queue } = get()
-    if (achievements.includes(id)) return
-    set({ achievements: [...achievements, id], queue: [...queue, id] })
+  unlock(...ids) {
+    const at = Date.now()
+    const { ledger, fresh } = grant(ledgerNow(), ids, at)
+    if (fresh.length === 0) return
+    setLedger(ledger)
+    set({ queue: [...get().queue, ...fresh] })
+    sendClaims(fresh.filter((id) => id !== 'queen').map((id) => ({ id, at })))
+  },
+  noteRhythm(rhythm) {
+    const now = ledgerNow()
+    const next = withRhythm(now, rhythm)
+    if (next === now) return
+    setLedger(next)
+    sendRhythm(rhythm)
   },
   shift() { set((s) => ({ queue: s.queue.slice(1) })) },
+  reload() { set({ ...restore(), queue: [] }) },
 }))
 
-useProgress.subscribe(({ xp, achievements }) => { save('progress', { xp, achievements }) })
+let last = pick(useProgress.getState())
+useProgress.subscribe((s) => {
+  const next = pick(s)
+  // A fila do aviso também passa por aqui: só grava quando o progresso mudou.
+  if ((Object.keys(next) as (keyof Progress)[]).every((k) => next[k] === last[k])) return
+  last = next
+  save('progress', next)
+})
 
+export const ledgerNow = (): Ledger => ({ stats: statsNow(), ...pick(useProgress.getState()) })
+export function setLedger({ stats, ...progress }: Ledger): void {
+  useStats.setState(stats)
+  useProgress.setState(progress)
+}
 export const currentLevel = (): number => levelOf(useProgress.getState().xp).level

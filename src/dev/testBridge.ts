@@ -1,4 +1,5 @@
 import { createBot } from '../game/bot'
+import { useAccount } from '../store/accountStore'
 import { useBoard } from '../store/boardStore'
 import { useGame } from '../store/gameStore'
 import { snapshotOf } from '../store/session'
@@ -10,7 +11,7 @@ import { useStage } from '../store/stageStore'
 
 /** Ganchos para dirigir o jogo em testes manuais e automatizados. Fora do build de produção. */
 const bridge = {
-  useStage, useBoard, useGame, useProgress, useSettings, useStats, useUi,
+  useAccount, useStage, useBoard, useGame, useProgress, useSettings, useStats, useUi,
   /** Joga sozinho até `steps` ações ou até o fim. */
   async autoplay(steps = 2000, wait = 0): Promise<number> {
     const bot = createBot()

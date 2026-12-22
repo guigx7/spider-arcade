@@ -3,11 +3,20 @@ import { formatVersion } from '../src/utils/version.ts'
 
 const git = (...args: string[]): string => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
 
-/** Versão do jogo pelo número de commits. Sem git, ou com histórico cortado, não inventa: devolve null. */
-export function appVersion(): string | null {
+/** A Vercel baixa só os últimos commits, então a conta certa vem do GitHub: uma página por commit, e a última é o total. */
+async function countOnGitHub(owner: string, repo: string, sha: string): Promise<number> {
+  const reply = await fetch(`https://api.github.com/repos/${owner}/${repo}/commits?per_page=1&sha=${sha}`, { headers: { 'user-agent': 'build' } })
+  if (!reply.ok) throw new Error(`GitHub respondeu ${reply.status}`)
+  const last = /[?&]page=(\d+)[^>]*>; rel="last"/.exec(reply.headers.get('link') ?? '')
+  return last ? Number(last[1]) : ((await reply.json()) as unknown[]).length
+}
+
+/** Versão do jogo pelo número de commits. Sem como contar todos, não inventa: devolve null. */
+export async function appVersion(): Promise<string | null> {
+  const { VERCEL, VERCEL_GIT_REPO_OWNER: owner, VERCEL_GIT_REPO_SLUG: repo, VERCEL_GIT_COMMIT_SHA: sha } = process.env
   try {
-    // Servidores de publicação costumam baixar só os últimos commits; busca o resto antes de contar.
-    if (git('rev-parse', '--is-shallow-repository') === 'true') git('fetch', '--unshallow', '--quiet')
+    if (VERCEL) return owner && repo && sha ? formatVersion(await countOnGitHub(owner, repo, sha)) : null
+    if (git('rev-parse', '--is-shallow-repository') === 'true') return null
     return formatVersion(Number(git('rev-list', '--count', 'HEAD')))
   } catch {
     return null

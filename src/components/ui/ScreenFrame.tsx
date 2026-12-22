@@ -3,6 +3,8 @@ import { useUi, type Screen } from '../../store/uiStore'
 import { Button } from './Button'
 import { PixelIcon } from './PixelIcon'
 
+const BACK: Partial<Record<Screen, string>> = { arcade: 'Arcade', profile: 'Perfil', settings: 'Configurações', auth: 'Entrar' }
+
 /** Moldura das telas fora da mesa: voltar, título e conteúdo rolável. */
 export function ScreenFrame({ title, lead, back = 'menu', children }: { title: string; lead?: ReactNode; back?: Screen; children: ReactNode }) {
   const navigate = useUi((s) => s.navigate)
@@ -14,7 +16,7 @@ export function ScreenFrame({ title, lead, back = 'menu', children }: { title: s
   return (
     <main className="screen">
       <header className="screen-head">
-        <Button icon={<PixelIcon name="back" />} onClick={() => { navigate(back) }}>{back === 'arcade' ? 'Arcade' : 'Menu'}</Button>
+        <Button icon={<PixelIcon name="back" />} onClick={() => { navigate(back) }}>{BACK[back] ?? 'Menu'}</Button>
         <div>
           <h1>{title}</h1>
           {lead && <p>{lead}</p>}

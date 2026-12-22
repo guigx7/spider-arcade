@@ -2,16 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { currentPace } from '../../animation/timeline'
 import { burst } from '../../animation/particles'
 import { kick } from '../../animation/energy'
-import { DECKS } from '../../art/cardArt'
-import { backUrl, faceUrl } from '../../art/sprites'
-import { ACHIEVEMENTS, levelOf, PROGRESSION } from '../../modes/progress'
 import { play } from '../../services/audio'
 import { useGame, type Outcome } from '../../store/gameStore'
 import type { Session } from '../../store/session'
-import { useSettings } from '../../store/settingsStore'
 import { useUi } from '../../store/uiStore'
 import { formatNumber, formatTime, longDate, plural } from '../../utils/format'
 import { DealerPerch } from '../game/BossPortrait'
+import { XpSummary } from '../account/XpSummary'
 import { CardCascade } from '../fx/CardCascade'
 import { Button } from '../ui/Button'
 import { CountUp } from '../ui/CountUp'
@@ -46,21 +43,17 @@ export function VictoryDialog({ session, outcome, onQuit }: { session: Session; 
   const { result, records, stars, award, dailyStreak } = outcome
   const navigate = useUi((s) => s.navigate)
   const notify = useUi((s) => s.notify)
-  const theme = useSettings((s) => s.theme)
-  const from = levelOf(award.before)
-  const to = levelOf(award.after)
-  const leveled = PROGRESSION && to.level > from.level
   const facts = [
     { label: 'Tempo', value: formatTime(result.time), best: records.time },
     { label: 'Movimentos', value: formatNumber(result.moves), best: records.moves },
-    { label: 'Dicas usadas', value: formatNumber(session.hints), best: false },
+    session.undos === 0 && session.hints === 0 ? { label: 'Dicas e desfazer', value: 'Nenhum', best: false } : { label: 'Dicas usadas', value: formatNumber(session.hints), best: false },
   ]
-  // Linha do tempo: fatos, estrelas, recorde, experiência, nível, conquistas.
-  const T = { facts: 900, star: 2100, record: 3500, xp: 3800, level: 5000, extras: 5600 }
+  // Linha do tempo: fatos, estrelas, recorde e, por fim, a experiência.
+  const T = { facts: 700, star: 1600, record: 2700, xp: 3100 }
   const times = [
-    ...facts.map((_, i) => T.facts + i * 360),
-    ...stars.map((_, i) => T.star + i * 420),
-    T.record, T.xp, T.level, T.extras,
+    ...facts.map((_, i) => T.facts + i * 260),
+    ...stars.map((_, i) => T.star + i * 340),
+    T.record, T.xp,
   ]
   const beat = useBeats(times)
   const factsShown = Math.min(facts.length, beat)
@@ -68,11 +61,8 @@ export function VictoryDialog({ session, outcome, onQuit }: { session: Session; 
   const after = facts.length + stars.length
   const recordShown = beat > after
   const xpShown = beat > after + 1
-  const levelShown = beat > after + 2
-  const extrasShown = beat > after + 3
   const starRefs = useRef<(HTMLSpanElement | null)[]>([])
   const stampRef = useRef<HTMLParagraphElement>(null)
-  const levelRef = useRef<HTMLDivElement>(null)
 
   // Som e faíscas de cada passo.
   const played = useRef(0)
@@ -92,15 +82,10 @@ export function VictoryDialog({ session, outcome, onQuit }: { session: Session; 
         play('milestone', 4)
         kick(1.6)
         sparkAt(stampRef.current, [css('--reward'), css('--primary'), '#fff6dc'], 30)
-      } else if (i === after + 1) play('gain', 8)
-      else if (i === after + 2 && leveled) {
-        play('win')
-        kick(3)
-        sparkAt(levelRef.current, [css('--reward'), css('--selected'), css('--primary'), '#fff6dc'], 46)
-      } else if (PROGRESSION && i === after + 3 && award.achievements.length > 0) play('reward')
+      }
     }
     played.current = beat
-  }, [beat, facts.length, after, stars, records.score, leveled, award.achievements.length])
+  }, [beat, facts.length, after, stars, records.score])
 
   const again = () => {
     navigate('game', () => {
@@ -124,12 +109,8 @@ export function VictoryDialog({ session, outcome, onQuit }: { session: Session; 
       notify('O navegador não deixou copiar', 'bad')
     }
   }
-  // A barra começa no ponto de antes e enche até o de agora; se subiu de nível, enche até o fim e recomeça.
-  const startFill = from.into / from.need
-  const endFill = leveled ? 1 : to.into / to.need
-
   return (
-    <Dialog title={<Headline text="Vitória!" />} tone="reward" className="outcome victory" behind={<CardCascade />}>
+    <Dialog title={<Headline text="Teia completa!" />} tone="reward" className="outcome victory" behind={<CardCascade />}>
       <DealerPerch />
       <p className="final-score"><CountUp value={result.score} from={0} duration={1} /><span>pontos</span></p>
       <dl className="facts">
@@ -153,34 +134,9 @@ export function VictoryDialog({ session, outcome, onQuit }: { session: Session; 
       {dailyStreak !== null && dailyStreak > 0 && (
         <p className="streak-line" data-on={recordShown || undefined}><PixelIcon name="flame" />{dailyStreak === 1 ? '1 dia seguido' : `${dailyStreak} dias seguidos`}</p>
       )}
-      {PROGRESSION && <div className="xp" data-on={xpShown || undefined}>
-        <span className="xp-level">Nível {xpShown && leveled ? to.level : from.level}</span>
-        <span className="xp-bar"><i style={{ '--from': startFill, '--to': xpShown ? endFill : startFill } as React.CSSProperties} /></span>
-        <span className="xp-gain">+{xpShown ? <CountUp value={award.gained} from={0} duration={0.9} /> : 0} exp.</span>
-      </div>}
-      {PROGRESSION && leveled && (
-        <div ref={levelRef} className="level-up" data-on={levelShown || undefined}>
-          <b>Nível {to.level}!</b>
-          {award.decks.map((deck) => (
-            <span key={deck} className="unlock-card">
-              <span className="flipper">
-                <img className="back" src={backUrl(theme, deck)} alt="" />
-                <img className="front" src={faceUrl('hearts', 13, false, deck)} alt="" />
-              </span>
-              <small>Baralho {DECKS[deck].name} liberado</small>
-            </span>
-          ))}
-        </div>
-      )}
-      {PROGRESSION && award.achievements.length > 0 && (
-        <ul className="badges" data-on={extrasShown || undefined} aria-label="Conquistas novas">
-          {award.achievements.map((a, i) => (
-            <li key={a} title={ACHIEVEMENTS[a].text} style={{ '--i': i } as React.CSSProperties}><PixelIcon name="trophy" /><b>{ACHIEVEMENTS[a].name}</b><small>{ACHIEVEMENTS[a].text}</small></li>
-          ))}
-        </ul>
-      )}
+      {xpShown && <XpSummary award={award} />}
       <div className="stack">
-        <Button tone="primary" size="lg" data-autofocus onClick={again}>Jogar novamente</Button>
+        <Button tone="primary" size="lg" data-autofocus onClick={again}>Jogar de novo</Button>
         {session.kind === 'daily' && <Button tone="select" icon={<PixelIcon name="copy" />} onClick={() => { void share() }}>Copiar resultado</Button>}
         <Button onClick={onQuit}>Menu</Button>
       </div>

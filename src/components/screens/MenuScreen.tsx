@@ -1,16 +1,18 @@
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { backUrl, faceUrl } from '../../art/sprites'
 import type { Rank, Suit } from '../../game/types'
 import { dateKey } from '../../modes/daily'
-import { loadRun, loadSession, savedSessions } from '../../services/sessionStorage'
+import { loadRun, loadSession, savedSessions, sessionOrigin } from '../../services/sessionStorage'
+import { useAccount } from '../../store/accountStore'
 import { useGame } from '../../store/gameStore'
 import { snapshotOf, type SessionKind } from '../../store/session'
 import { isReduced, useSettings } from '../../store/settingsStore'
 import { useStats } from '../../store/statsStore'
 import { useUi } from '../../store/uiStore'
-import { formatNumber, formatTime, suitsLabel } from '../../utils/format'
+import { formatAgo, formatNumber, formatTime, suitsLabel } from '../../utils/format'
 import { appVersion } from '../../utils/version'
+import { PassCard, PlayerCard } from '../account/PlayerCard'
 import { TableEmblem } from '../game/TableEmblem'
 import { Button } from '../ui/Button'
 import { Logo } from '../ui/Logo'
@@ -30,9 +32,10 @@ function describe(kind: SessionKind): string | null {
 }
 
 function latestSession(): { kind: SessionKind; text: string } | null {
-  for (const { kind } of savedSessions(dateKey())) {
+  for (const { kind, savedAt } of savedSessions(dateKey())) {
     const text = describe(kind)
-    if (text) return { kind, text }
+    const from = sessionOrigin(kind)
+    if (text) return { kind, text: from ? `${text}, do ${from.kind === 'cel' ? 'celular' : 'computador'} ${formatAgo(savedAt)}` : text }
   }
   return null
 }
@@ -43,8 +46,11 @@ export function MenuScreen() {
   const resume = useGame((s) => s.resume)
   const daily = useStats((s) => s.daily[dateKey()])
 
-  // O menu é remontado a cada visita, então ler os saves uma vez basta.
-  const [latest] = useState(latestSession)
+  // Relê os saves quando o servidor traz novidade de outro aparelho.
+  const synced = useAccount((s) => `${s.user?.id ?? ''}:${s.syncedAt ?? 0}`)
+  const latest = useMemo(() => (synced ? latestSession() : null), [synced])
+  // Abrir o menu é um bom momento para buscar a partida do outro aparelho.
+  useEffect(() => { if (useAccount.getState().user) void useAccount.getState().sync() }, [])
 
   const goOn = () => {
     if (!latest) return
@@ -69,14 +75,18 @@ export function MenuScreen() {
           </Button>
           <Button tone="danger" size="lg" icon={<PixelIcon name="swords" />} onClick={() => { navigate('arcade') }}>Arcade<small>Nove rodadas, combos e poderes</small></Button>
           <div className="menu-row">
-            <Button icon={<PixelIcon name="chart" />} onClick={() => { navigate('stats') }}>Estatísticas</Button>
-            <Button icon={<PixelIcon name="gear" />} onClick={() => { navigate('settings') }}>Configurações</Button>
+            <Button icon={<PixelIcon name="trophy" />} onClick={() => { navigate('achievements') }}>Conquistas</Button>
+            <Button icon={<PixelIcon name="gear" />} onClick={() => { navigate('settings') }}><span className="long">Configurações</span><span className="short">Ajustes</span></Button>
             <Button icon={<PixelIcon name="help" />} onClick={() => { navigate('help') }}>Como jogar</Button>
           </div>
         </nav>
         {appVersion() && <p className="app-version">Versão {appVersion()}</p>}
       </div>
-      <Showcase />
+      <div className="menu-side">
+        <PlayerCard />
+        <PassCard />
+        <Showcase />
+      </div>
     </main>
   )
 }

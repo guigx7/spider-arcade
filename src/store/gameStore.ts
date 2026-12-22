@@ -14,7 +14,7 @@ import type { ArcadeDeckId, ArcadeRun, DifficultyId, RoundAction, RoundEvent } f
 import { classicMode, type ClassicConfig } from '../modes/classic.ts'
 import { dailyConfig, dateKey } from '../modes/daily.ts'
 import { emit } from '../services/bus.ts'
-import { clearSession, loadRun, loadSession, retireLegacyArcade, saveSession } from '../services/sessionStorage.ts'
+import { clearSession, loadRun, loadSession, retireLegacyArcade, saveSession, sessionOrigin } from '../services/sessionStorage.ts'
 import { useBoard } from './boardStore.ts'
 import { useStage } from './stageStore.ts'
 
@@ -24,19 +24,20 @@ let busyUntil = 0
 const LOSS_PAUSE = 350
 /** Folga para o último letreiro entrar na fila antes de a tela de resultado olhar para ela. */
 const CURTAIN_CALL = 80
-import { arcadeSnapshotOf, snapshotOf, type ArcadeSession, type Session, type SessionKind } from './session.ts'
-import { dailyStreak, useStats, type GameResult, type Records } from './statsStore.ts'
+import { arcadeSnapshotOf, snapshotOf, type ArcadeSession, type ClassicSession, type DailySession, type Session, type SessionKind } from './session.ts'
+import { arcadeMatch, type SolitaireMatch } from '../modes/ledger.ts'
+import { arcadeKey, dailyStreak, useStats, type GameResult, type Records } from './statsStore.ts'
 import { readMoments } from '../game/moments.ts'
 import { isStuck } from '../game/hints.ts'
-import { starsFor, winAchievements, XP_ARCADE_ROUND, XP_STAR, XP_WIN, type Star } from '../modes/progress.ts'
+import { starsFor, type Star } from '../modes/progress.ts'
 import { useProgress, type Award } from './progressStore.ts'
 
 export type Outcome =
   | { readonly kind: 'solitaire'; readonly result: GameResult; readonly records: Records; readonly stars: readonly Star[]; readonly award: Award; readonly dailyStreak: number | null }
   /** Rodada do Arcade encerrada: o que vem a seguir sai da fase da corrida, na sessão. */
-  | { readonly kind: 'arcade'; readonly best: boolean; readonly previousBest: number; readonly stuck?: boolean }
+  | { readonly kind: 'arcade'; readonly best: boolean; readonly previousBest: number; readonly award: Award | null; readonly stuck?: boolean }
   /** Partida clássica encerrada porque a mesa travou. */
-  | { readonly kind: 'stuck'; readonly result: GameResult }
+  | { readonly kind: 'stuck'; readonly result: GameResult; readonly award: Award }
 
 interface GameStore {
   readonly session: Session | null
@@ -94,6 +95,23 @@ function resultOf(session: Session, elapsed: number, won: boolean): GameResult {
   return { won, score: s.score, time: Math.round(elapsed), moves: s.moves, runs: s.table.completed.length, splits: session.splits ?? [] }
 }
 
+/** A partida encerrada, com as jogadas, para somar ao progresso. */
+function matchOf(session: ClassicSession | DailySession, elapsed: number, won: boolean): SolitaireMatch {
+  const now = new Date()
+  const { suits, seed } = session.config
+  return {
+    kind: session.kind, id: session.id, at: now.getTime(), day: dateKey(now), hour: now.getHours(), suits,
+    ...(session.kind === 'daily' ? { date: session.date } : {}),
+    result: resultOf(session, elapsed, won), hints: session.hints, undos: session.undos,
+    log: { seed, actions: session.history.actions.slice(0, session.history.cursor), cursor: session.history.cursor },
+  }
+}
+const recordRun = (run: ArcadeRun): { best: boolean; previousBest: number; award: Award } => {
+  const previousBest = useStats.getState().arcadeBy[arcadeKey(run.deck, run.difficulty)]?.bestScore ?? 0
+  const { award } = useProgress.getState().record(arcadeMatch(run, new Date()))
+  return { best: run.totalScore > previousBest, previousBest, award }
+}
+
 export const started = (session: Session): boolean => session.history.actions.length > 0
 
 /** Desfazeres por rodada no Arcade, pela dificuldade. */
@@ -116,8 +134,16 @@ if (retireLegacyArcade()) useStats.getState().recordLegacyArcade()
 function closeAbandonedClassic(): void {
   const saved = loadSession('classic')
   if (saved?.session.kind === 'classic' && started(saved.session)) {
-    useStats.getState().recordClassic(saved.session.config.suits, resultOf(saved.session, saved.elapsed, false))
+    useProgress.getState().record(matchOf(saved.session, saved.elapsed, false))
   }
+}
+
+/** Conquistas que acontecem no meio de uma rodada do Arcade. */
+function watchRound(session: ArcadeSession): void {
+  const state = arcadeSnapshotOf(session)
+  const { unlock } = useProgress.getState()
+  if (state.round.cascade >= 3) unlock('cascade')
+  if (heldNow(state, session.spent).length >= 5) unlock('pouch-full')
 }
 
 /** Momentos, ritmo e fantasma do Clássico: só efeitos, nada disso entra no save. */
@@ -135,6 +161,7 @@ function readPlay(session: Session, before: TableState, after: TableState, event
   const progress = useProgress.getState()
   if (reading.moments.some((m) => m.kind === 'all-revealed')) progress.unlock('all-revealed')
   if (frees >= 3) progress.unlock('free-three')
+  progress.noteRhythm(rhythm)
   if (rhythm >= 15) progress.unlock('trance')
   if (session.config.suits > 1 && reading.moments.some((m) => m.kind === 'suited' && m.length >= 10)) progress.unlock('suited-ten')
   const landing = timeline.fx.find((cue) => cue.event.type === 'flip')?.at ?? timeline.fx.find((cue) => cue.event.type === 'move')?.at ?? 0
@@ -187,13 +214,13 @@ export const useGame = create<GameStore>()((set, get) => {
   }
 
   /** Grava a corrida depois de uma mudança de fase; no resumo, registra e limpa o save. */
-  const settleRun = (session: ArcadeSession): { best: boolean; previousBest: number } => {
+  const settleRun = (session: ArcadeSession): { best: boolean; previousBest: number; award: Award | null } => {
     if (session.run.phase === 'summary') {
       clearSession('arcade')
-      return useStats.getState().recordArcade(session.run)
+      return recordRun(session.run)
     }
     saveSession(session, 0)
-    return { best: false, previousBest: 0 }
+    return { best: false, previousBest: 0, award: null }
   }
 
   /** Fecha a rodada do Arcade, ganha ou perdida. */
@@ -201,27 +228,25 @@ export const useGame = create<GameStore>()((set, get) => {
     const final = arcadeSnapshotOf(session)
     const run = finishRound(session.run, session.config, final, { ...result, spent: session.spent, playMs: Math.round(elapsed) })
     const closed: ArcadeSession = { ...session, run, status: result.won ? 'won' : 'lost' }
-    if (result.won) useProgress.getState().award(XP_ARCADE_ROUND)
+    if (result.won) {
+      const { boss } = session.config
+      useProgress.getState().unlock(
+        ...(boss ? ['boss-first' as const] : []), ...(boss === 'cursed-king' ? ['king-down' as const] : []),
+        // Bateu a meta com a mesa já sem saída: foi na última jogada possível.
+        ...(session.status !== 'won' && arcadeStuck(session) ? ['comeback' as const] : []),
+      )
+    }
     return { session: closed, outcome: { kind: 'arcade', ...settleRun(closed) } }
   }
 
   const conclude = (session: Session, elapsed: number): { session: Session; outcome: Outcome } => {
-    const stats = useStats.getState()
     // Mesa limpa no Arcade: vence com a meta batida, perde sem ela.
     if (session.kind === 'arcade') return closeRound(session, { won: session.status === 'won', reason: 'stuck' }, elapsed)
     const result = resultOf(session, elapsed, true)
-    const records = session.kind === 'daily'
-      ? stats.recordDaily(session.date, session.config.suits, result)
-      : stats.recordClassic(session.config.suits, result)
+    const { records, award } = useProgress.getState().record(matchOf(session, elapsed, true))
     clearSession(session.kind)
-    const { suits } = session.config
-    const stars = starsFor(suits, result.time, result.moves)
-    const earned = stars.filter((s) => s.earned).length
-    const streak = session.kind === 'daily' ? dailyStreak(useStats.getState().daily, new Date(), dateKey) : null
-    const award = useProgress.getState().award(XP_WIN[suits] + earned * XP_STAR, winAchievements({
-      suits, time: result.time, moves: result.moves, hints: session.hints, undos: session.undos, stars: earned,
-      record: records.score && records.previousBest !== null, dailyStreak: streak,
-    }))
+    const stars = starsFor(session.config.suits, result.time, result.moves)
+    const streak = session.kind === 'daily' ? dailyStreak(useStats.getState().daily, new Date()) : null
     return { session, outcome: { kind: 'solitaire', result, records, stars, award, dailyStreak: streak } }
   }
 
@@ -293,6 +318,7 @@ export const useGame = create<GameStore>()((set, get) => {
     },
 
     resume(kind) {
+      if (sessionOrigin(kind)) useProgress.getState().unlock('two-devices')
       const saved = loadSession(kind)
       if (saved) {
         open(saved.session, saved.elapsed, false)
@@ -307,7 +333,7 @@ export const useGame = create<GameStore>()((set, get) => {
       }
       setTimeline(introTimeline(snapshotOf(session).table, false, currentPace()))
       useBoard.getState().reset()
-      set({ session, elapsed: 0, outcomeDelay: 0, briefing: false, outcome: { kind: 'arcade', best: false, previousBest: 0 } })
+      set({ session, elapsed: 0, outcomeDelay: 0, briefing: false, outcome: { kind: 'arcade', best: false, previousBest: 0, award: null } })
       return true
     },
 
@@ -346,6 +372,7 @@ export const useGame = create<GameStore>()((set, get) => {
       } else {
         set({ session: step.session })
         saveSession(step.session, elapsed)
+        if (step.session.kind === 'arcade') watchRound(step.session)
         // Mesa travada e sem desfazer: a partida acaba de vez, depois que as cartas assentam.
         const stuck = step.session.kind === 'arcade' ? arcadeStuck(step.session) : isStuck(after)
         if (stuck && !undoLeft(step.session)) {
@@ -407,10 +434,10 @@ export const useGame = create<GameStore>()((set, get) => {
       const { session } = get()
       if (session?.kind === 'arcade') {
         if (session.run.phase === 'round' && session.status === 'playing') closeRound(session, { won: false, reason: 'gave-up' }, get().elapsed)
-        else if (session.run.phase !== 'summary') useStats.getState().recordArcade(stopRun(session.run))
+        else if (session.run.phase !== 'summary') recordRun(stopRun(session.run))
       } else {
         const run = loadRun()
-        if (run && run.phase !== 'summary') useStats.getState().recordArcade(stopRun(run))
+        if (run && run.phase !== 'summary') recordRun(stopRun(run))
       }
       clearSession('arcade')
       set({ session: null, outcome: null })
@@ -425,10 +452,9 @@ export const useGame = create<GameStore>()((set, get) => {
         set({ session: closed.session, outcome: { ...closed.outcome, stuck: true } as Outcome, outcomeDelay: delay })
       } else {
         const result = resultOf(session, elapsed, false)
-        if (session.kind === 'daily') useStats.getState().recordDaily(session.date, session.config.suits, result)
-        else useStats.getState().recordClassic(session.config.suits, result)
+        const { award } = useProgress.getState().record(matchOf(session, elapsed, false))
         clearSession(session.kind)
-        set({ session: ended, outcome: { kind: 'stuck', result }, outcomeDelay: delay })
+        set({ session: ended, outcome: { kind: 'stuck', result, award }, outcomeDelay: delay })
       }
       // A mesa esfria: o fogo da moldura apaga com o fim.
       useBoard.getState().patch({ rhythm: 0 })

@@ -4,6 +4,11 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Backdrop } from './components/fx/Backdrop'
 import { CrtOver, CrtUnder, Curtain, ParticleLayer } from './components/fx/Effects'
 import { ArcadeScreen } from './components/screens/ArcadeScreen'
+import { AccountLayer } from './components/account/AccountLayer'
+import { AccountPanel, AccountScreen } from './components/account/AccountScreen'
+import { AchievementsScreen, LevelsScreen } from './components/account/AchievementsScreen'
+import { AuthScreen } from './components/account/AuthScreen'
+import { EditProfileScreen, ProfileScreen } from './components/account/ProfileScreen'
 import { DailyScreen } from './components/screens/DailyScreen'
 import { GameScreen } from './components/screens/GameScreen'
 import { HelpPanel } from './components/screens/HelpPanel'
@@ -20,6 +25,7 @@ import { StageLayer } from './components/fx/StageLayer'
 import { AchievementLayer } from './components/fx/AchievementLayer'
 import { unlockAudio } from './services/audio'
 import { startFeedback } from './services/feedback'
+import { startSync, useAccount } from './store/accountStore'
 import { useGame } from './store/gameStore'
 import { isReduced, onSystemMotionChange, useSettings } from './store/settingsStore'
 import { useUi, type Screen } from './store/uiStore'
@@ -33,7 +39,13 @@ function ScreenSwitch({ screen }: { screen: Screen }) {
     case 'arcade': return <ArcadeScreen />
     case 'game': return <GameScreen />
     case 'stats': return <StatsScreen />
-    case 'settings': return <ScreenFrame title="Configurações"><SettingsPanel /></ScreenFrame>
+    case 'settings': return <ScreenFrame title="Configurações"><AccountPanel /><SettingsPanel /></ScreenFrame>
+    case 'auth': return <AuthScreen />
+    case 'profile': return <ProfileScreen />
+    case 'edit-profile': return <EditProfileScreen />
+    case 'achievements': return <AchievementsScreen />
+    case 'levels': return <LevelsScreen />
+    case 'account': return <AccountScreen />
     case 'powers': return <ScreenFrame title="Guia do Arcade" back="arcade"><PowersPanel /></ScreenFrame>
     case 'help': return <ScreenFrame title="Como jogar"><HelpPanel onPowers={() => { useUi.getState().navigate('powers') }} /></ScreenFrame>
   }
@@ -56,11 +68,14 @@ function useAppLifecycle(): void {
     const timer = setInterval(persist, 5000)
     addEventListener('pagehide', persist)
     document.addEventListener('visibilitychange', onHide)
+    // Depois do onHide: na saída, primeiro grava aqui, depois envia.
+    const stopSync = startSync()
     addEventListener('popstate', onBack)
     addEventListener('pointerdown', unlockAudio)
     addEventListener('keydown', unlockAudio)
     return () => {
       stop()
+      stopSync()
       clearInterval(timer)
       removeEventListener('pagehide', persist)
       document.removeEventListener('visibilitychange', onHide)
@@ -74,6 +89,7 @@ function useAppLifecycle(): void {
 export function App() {
   useAppLifecycle()
   const { screen, confirm, ask } = useUi()
+  const asking = useAccount((s) => s.offer || s.conflict !== null)
   const motion = useSettings((s) => s.motion)
   const reduced = useSyncExternalStore(onSystemMotionChange, () => isReduced(motion))
   useEffect(() => { document.documentElement.dataset['motion'] = reduced ? 'reduced' : 'full' }, [reduced])
@@ -82,7 +98,8 @@ export function App() {
     <MotionConfig reducedMotion={reduced ? 'always' : 'never'}>
       <Backdrop />
       <CrtUnder />
-      <div className="stage" inert={confirm !== null}><ScreenSwitch screen={screen} /></div>
+      <div className="stage" inert={confirm !== null || asking}><ScreenSwitch screen={screen} /></div>
+      <AccountLayer />
       <AnimatePresence>
         {confirm && (
           <Dialog key="confirm" title={confirm.title} tone="danger" onClose={() => { ask(null) }}>

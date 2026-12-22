@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { isReduced } from './settingsStore.ts'
 
-export type Screen = 'menu' | 'new' | 'daily' | 'arcade' | 'game' | 'stats' | 'settings' | 'help' | 'powers'
+export type Screen = 'menu' | 'new' | 'daily' | 'arcade' | 'game' | 'stats' | 'settings' | 'help' | 'powers' | 'auth' | 'profile' | 'edit-profile' | 'achievements' | 'levels' | 'account'
 export type Overlay = 'pause' | 'settings' | 'help' | 'powers' | null
 export type Tone = 'info' | 'good' | 'bad' | 'reward'
 

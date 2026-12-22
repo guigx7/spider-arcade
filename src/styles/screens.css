@@ -4,7 +4,7 @@
   padding: calc(1.5rem + var(--safe-t)) clamp(1.25rem, 7vw, 7rem) calc(1.5rem + var(--safe-b));
 }
 .menu-main { width: min(100%, 520px); position: relative; z-index: 1; }
-.app-version { margin-top: 0.9rem; color: var(--muted); font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.app-version { margin-top: 1.5rem; text-align: end; color: var(--muted); font-size: 0.86rem; font-variant-numeric: tabular-nums; }
 .menu-main h1 { line-height: 0; margin-bottom: 1.5rem; }
 /* Largura em múltiplos da grade de 104 px da arte, para os pixels saírem inteiros. */
 .logo {

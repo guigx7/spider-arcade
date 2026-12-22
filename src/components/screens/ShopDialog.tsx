@@ -14,6 +14,8 @@ import { useUi } from '../../store/uiStore'
 import { formatNumber, plural } from '../../utils/format'
 import { ArtifactIcon, ConsumableIcon } from '../game/arcadeIcons'
 import { DealerPortrait } from '../game/BossPortrait'
+import type { Award } from '../../modes/ledger'
+import { XpSummary } from '../account/XpSummary'
 import { Button } from '../ui/Button'
 import { CountUp } from '../ui/CountUp'
 import { Dialog } from '../ui/Dialog'
@@ -361,7 +363,7 @@ export function EventDialog({ run, onQuit }: { run: ArcadeRun; onQuit: () => voi
 
 /* ---------- Resumo ---------- */
 
-export function RunSummary({ run, best, previousBest, stuck, onQuit }: { run: ArcadeRun; best: boolean; previousBest: number; stuck?: boolean | undefined; onQuit: () => void }) {
+export function RunSummary({ run, best, previousBest, award, stuck, onQuit }: { run: ArcadeRun; best: boolean; previousBest: number; award: Award | null; stuck?: boolean | undefined; onQuit: () => void }) {
   const navigate = useUi((s) => s.navigate)
   const notify = useUi((s) => s.notify)
   const endless = useGame((s) => s.endless)
@@ -381,6 +383,7 @@ export function RunSummary({ run, best, previousBest, stuck, onQuit }: { run: Ar
           {best ? `Seu recorde no ${DECKS[run.deck].name}, ${DIFFICULTIES[run.difficulty].name}` : `Seu recorde aqui tem ${formatNumber(previousBest)} pontos`}
         </p>
         {reason && <p className="note">{reason}</p>}
+        {award && <XpSummary award={award} />}
         <dl className="facts">
           <div><dt>Rodada</dt><dd>{run.endless ? `${MAIN_ROUNDS} + ${run.round - MAIN_ROUNDS}` : `${Math.min(run.round, MAIN_ROUNDS)}/${MAIN_ROUNDS}`}</dd></div>
           <div><dt>Melhor sequência</dt><dd>{formatNumber(run.stats.bestSequence)}</dd></div>

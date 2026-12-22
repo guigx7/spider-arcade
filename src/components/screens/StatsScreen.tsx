@@ -1,6 +1,7 @@
 import type { SuitCount } from '../../game/types'
 import { DECK_IDS, DECKS, DIFFICULTIES, DIFFICULTY_IDS } from '../../modes/arcade/balance'
 import { dateKey } from '../../modes/daily'
+import { useAccount } from '../../store/accountStore'
 import { dailyStreak, useStats, type DifficultyStats } from '../../store/statsStore'
 import { useUi } from '../../store/uiStore'
 import { DIFFICULTY_NAME, formatNumber, formatTime, suitsLabel } from '../../utils/format'
@@ -26,8 +27,9 @@ export function StatsScreen() {
   const { classic, daily, arcade, arcadeBy, arcadeLog, clear } = useStats()
   const { ask, notify } = useUi.getState()
   const days = Object.values(daily)
+  const user = useAccount((s) => s.user)
   return (
-    <ScreenFrame title="Estatísticas" lead="Tudo fica guardado só neste navegador.">
+    <ScreenFrame title="Estatísticas" back="profile" lead={user ? 'Somadas de todos os seus aparelhos.' : 'Tudo fica guardado só neste navegador.'}>
       <div className="stats">
         {([1, 2, 4] as SuitCount[]).map((suits) => {
           const s = classic[suits]
@@ -81,7 +83,7 @@ export function StatsScreen() {
           )}
         </section>
       </div>
-      <Button
+      {!user && <Button
         icon={<PixelIcon name="trash" />}
         onClick={() => {
           ask({
@@ -91,7 +93,7 @@ export function StatsScreen() {
         }}
       >
         Apagar estatísticas
-      </Button>
+      </Button>}
     </ScreenFrame>
   )
 }
