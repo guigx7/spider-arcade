@@ -83,9 +83,8 @@ export function MenuScreen() {
         {appVersion() && <p className="app-version">Versão {appVersion()}</p>}
       </div>
       <div className="menu-side">
-        <PlayerCard />
-        <PassCard />
         <Showcase />
+        <div className="menu-dock"><PlayerCard /><PassCard /></div>
       </div>
     </main>
   )

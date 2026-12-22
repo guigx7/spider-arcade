@@ -71,7 +71,6 @@ function EnterForm({ email, setEmail, onDone, onTicket }: { email: string; setEm
     <form className="panel auth" noValidate onSubmit={submit(() => { void go() })}>
       <h1 className="sr-only">{creating ? 'Criar conta' : 'Entrar'}</h1>
       <Tabs label="Entrar ou criar conta" options={[['login', 'Entrar'], ['signup', 'Criar conta']]} value={creating ? 'signup' : 'login'} onChange={(v) => { clear(); show(v) }} />
-      {google && <><GoogleButton /><div className="or">ou com e-mail</div></>}
       {creating && <Field label="Nome no jogo" icon="spider" placeholder="Como você quer aparecer" autoComplete="nickname" maxLength={16} value={name} onText={setName} error={at('name')} />}
       <Field label="E-mail" icon="mail" type="email" inputMode="email" placeholder="voce@exemplo.com" autoComplete="email" value={email} onText={setEmail} error={at('email')} />
       <div>
@@ -80,6 +79,7 @@ function EnterForm({ email, setEmail, onDone, onTicket }: { email: string; setEm
       </div>
       <FormError text={error && !['name', 'email', 'password'].includes(error.field) ? error.text : undefined} />
       <Button type="submit" tone="primary" className="wide" disabled={busy}>{busy ? 'Um instante' : creating ? 'Criar conta' : 'Entrar'}</Button>
+      {google && <><div className="or">ou</div><GoogleButton /></>}
       {creating
         ? <p className="fine">Ao criar a conta, você concorda com a <a href="./privacidade.html" target="_blank" rel="noopener">política de privacidade</a>.</p>
         : <button type="button" className="link" onClick={() => { show('forgot') }}>Esqueci minha senha</button>}
